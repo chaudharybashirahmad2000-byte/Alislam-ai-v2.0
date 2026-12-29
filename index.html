@@ -10,9 +10,10 @@
     body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
     header{position:sticky;top:0;z-index:30;background:var(--g2);color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
     .brand{font-weight:700;font-size:1.1rem;letter-spacing:.02em}
-    .nav-drawer{display:none;background:var(--g);color:#fff;padding:10px 16px;flex-wrap:wrap;gap:10px}
+    .nav-drawer{display:none;background:var(--g);color:#fff;padding:10px 16px;flex-wrap:wrap;gap:10px;align-items:center}
     .nav-drawer.open{display:flex}
-    .nav-drawer a{color:#fff;text-decoration:none;font-size:.92rem;padding:4px 8px;border-radius:6px;background:rgba(255,255,255,.12)}
+    .nav-drawer a{color:#fff;text-decoration:none;font-size:.92rem;padding:6px 10px;border-radius:6px;background:rgba(255,255,255,.12);font-weight:600}
+    .nav-drawer a.active{background:#fff;color:var(--g2)}
     .search-band{background:var(--g);padding:12px 16px;display:flex;gap:8px;flex-wrap:wrap}
     .search-band input{flex:1 1 220px;padding:10px 12px;border-radius:6px;border:0;font-size:.95rem}
     button,.btn{cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink);padding:9px 13px;border-radius:8px;font-weight:600;text-decoration:none;font-size:.88rem}
@@ -22,10 +23,14 @@
     .topics{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;margin-bottom:14px}
     .pill{white-space:nowrap;border-radius:999px;padding:7px 14px}
     .pill.active{background:var(--g2);color:#fff;border-color:var(--g2)}
+    .sec-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin:24px 0 12px}
+    .sec-head h2{margin:0;font-size:1.25rem;color:var(--g2)}
     .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
-    .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px;color:var(--ink);text-decoration:none}
+    .card:hover{border-color:var(--accent)}
     .meta{color:var(--muted);font-size:.82rem;word-break:break-word}
     .actions{margin-top:auto;display:flex;gap:8px;flex-wrap:wrap}
+    .empty{background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:14px;color:var(--muted);font-size:.9rem}
     .fab-ai{position:fixed;right:18px;bottom:18px;z-index:45;background:var(--g2);color:#fff;border:2px solid #fff;border-radius:999px;padding:12px 18px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.25)}
     .drawer{position:fixed;top:0;right:-420px;width:min(420px,100vw);height:100dvh;z-index:55;background:#fff;border-left:1px solid var(--line);transition:right .22s ease;display:flex;flex-direction:column}
     .drawer.open{right:0}
@@ -48,23 +53,71 @@
       <button id="menu-btn" type="button">☰ Menu</button>
     </div>
   </header>
+
   <nav class="nav-drawer" id="nav-drawer">
-    <a href="#top" data-sec="Home">Home</a>
-    <a href="#library" data-sec="Library">Library</a>
+    <a href="#top" data-sec="Home" class="active">Home</a>
+    <a href="#quran-sec" data-sec="Quran">Quran</a>
+    <a href="#articles-sec" data-sec="Articles">Articles</a>
+    <a href="#videos-sec" data-sec="Videos">Videos</a>
+    <a href="#sermons-sec" data-sec="Friday Sermons">Friday Sermons</a>
+    <a href="#library-sec" data-sec="Library">Library</a>
     <a href="#google-box" data-sec="Google Search">Google Search</a>
     <button id="audit-btn" type="button">Audit SHA-256</button>
   </nav>
+
   <div class="search-band">
-    <input id="q" type="search" placeholder="Search Al Islam PDFs & topics…" />
+    <input id="q" type="search" placeholder="Search Al Islam PDFs, Quran, articles, videos & sermons…" />
     <button class="btn-primary" id="google-search-btn" type="button">Google Search</button>
   </div>
+
   <main id="top">
     <section class="hero">
       <h1 id="hero-title" style="margin:0 0 6px">Al Islam Digital Archive</h1>
       <p id="hero-sub" style="margin:0;opacity:.92">Drop PDFs into ./pdfs and verify integrity anytime.</p>
     </section>
+
     <div class="topics" id="topics"></div>
-    <section id="library" class="grid"></section>
+
+    <section id="quran-sec" class="tab-panel">
+      <div class="sec-head">
+        <h2>Holy Quran</h2>
+        <span class="meta">Arabic &amp; English editions from ./pdfs</span>
+      </div>
+      <div id="quran-grid" class="grid"></div>
+    </section>
+
+    <section id="articles-sec" class="tab-panel">
+      <div class="sec-head">
+        <h2>Articles</h2>
+        <span class="meta" id="articles-count"></span>
+      </div>
+      <div id="articles-grid" class="grid"></div>
+    </section>
+
+    <section id="videos-sec" class="tab-panel">
+      <div class="sec-head">
+        <h2>Videos</h2>
+        <span class="meta" id="videos-count"></span>
+      </div>
+      <div id="videos-grid" class="grid"></div>
+    </section>
+
+    <section id="sermons-sec" class="tab-panel">
+      <div class="sec-head">
+        <h2>Friday Sermons</h2>
+        <span class="meta" id="sermons-count"></span>
+      </div>
+      <div id="sermons-grid" class="grid"></div>
+    </section>
+
+    <section id="library-sec" class="tab-panel">
+      <div class="sec-head">
+        <h2>PDF Library</h2>
+        <span class="meta" id="library-count"></span>
+      </div>
+      <div id="library" class="grid"></div>
+    </section>
+
     <section id="google-box" style="margin-top:22px"></section>
   </main>
 
@@ -104,9 +157,31 @@
   <script>
     const sid = localStorage.getItem("alislam_sid") || crypto.randomUUID();
     localStorage.setItem("alislam_sid", sid);
-    let files = [], activeTopic = "All", activeSection = "Library", focusedPdf = "";
 
-    const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+    let files = [];
+    let articles = [];
+    let videos = [];
+    let sermons = [];
+    let activeTopic = "All";
+    let activeSection = "Home";
+    let focusedPdf = "";
+
+    const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]));
+
+    const safeUrl = u => {
+      const s = String(u || "").trim();
+      if (!s) return "";
+      if (s.startsWith("/")) return s;
+      try {
+        const parsed = new URL(s);
+        return (parsed.protocol === "https:" || parsed.protocol === "http:") ? s : "";
+      } catch {
+        return "";
+      }
+    };
+
     const setFocus = f => {
       focusedPdf = f || "";
       document.getElementById("ai-sub").textContent = `Section: ${activeSection} · PDF: ${focusedPdf || "All"}`;
@@ -122,36 +197,178 @@
       document.getElementById("reader-modal").classList.add("open");
     }
 
+    async function fetchJsonSafe(urls, fallback) {
+      for (const url of urls) {
+        try {
+          const res = await fetch(url);
+          if (res.ok) return await res.json();
+        } catch {}
+      }
+      return fallback;
+    }
+
+    function matchesSearchAndTopic(text, topic) {
+      const term = document.getElementById("q").value.trim().toLowerCase();
+      const hay = String(text || "").toLowerCase();
+      const topicOk = activeTopic === "All" || !topic || String(topic).toLowerCase() === activeTopic.toLowerCase();
+      const termOk = !term || hay.includes(term);
+      return topicOk && termOk;
+    }
+
+    function renderQuran() {
+      const arabicFile = files.find(f => /quran.*arabic/i.test(f));
+      const englishFile = files.find(f => /quran.*english/i.test(f));
+      const items = [
+        {
+          title: "Holy Quran — Arabic Text",
+          subtitle: arabicFile || "Holy-Quran-Arabic.pdf",
+          file: arabicFile || "",
+          fallbackUrl: "https://www.alislam.org/quran/"
+        },
+        {
+          title: "Holy Quran — English Translation",
+          subtitle: englishFile || "Holy-Quran-English.pdf",
+          file: englishFile || "",
+          fallbackUrl: "https://www.alislam.org/quran/"
+        }
+      ].filter(x => matchesSearchAndTopic(`${x.title} ${x.subtitle}`, "Quran"));
+
+      document.getElementById("quran-grid").innerHTML = items.map(item => `
+        <article class="card">
+          <strong>${esc(item.title)}</strong>
+          <div class="meta">${esc(item.subtitle)}</div>
+          <div class="actions">
+            ${item.file
+              ? `<button class="btn-primary" onclick="openPdf('${esc(item.file)}')">Open Reader</button>
+                 <button onclick="setFocus('${esc(item.file)}');document.getElementById('ai-drawer').classList.add('open')">Ask AI</button>`
+              : `<a class="btn-primary" href="${esc(item.fallbackUrl)}" target="_blank" rel="noopener">Open on Al Islam</a>`
+            }
+          </div>
+        </article>
+      `).join("");
+    }
+
+    function renderArticles() {
+      const list = articles.filter(a => matchesSearchAndTopic(`${a.title} ${a.author} ${a.summary} ${a.topic}`, a.topic));
+      document.getElementById("articles-count").textContent = `${list.length} item(s)`;
+      document.getElementById("articles-grid").innerHTML = list.length
+        ? list.map(a => {
+            const href = safeUrl(a.url);
+            return `<article class="card">
+              <strong>${esc(a.title || "Untitled Article")}</strong>
+              <div class="meta">${esc([a.author, a.date].filter(Boolean).join(" · "))}</div>
+              <div class="meta">${esc(a.summary || "")}</div>
+              <div class="actions">
+                ${href ? `<a class="btn-primary" href="${esc(href)}" target="_blank" rel="noopener">Read Article</a>` : ""}
+              </div>
+            </article>`;
+          }).join("")
+        : `<div class="empty">No articles match yet. Add entries to articles.json.</div>`;
+    }
+
+    function renderVideos() {
+      const list = videos.filter(v => matchesSearchAndTopic(`${v.title} ${v.speaker} ${v.topic}`, v.topic));
+      document.getElementById("videos-count").textContent = `${list.length} item(s)`;
+      document.getElementById("videos-grid").innerHTML = list.length
+        ? list.map(v => {
+            const href = safeUrl(v.embed_url || v.url);
+            return `<article class="card">
+              <strong>${esc(v.title || "Untitled Video")}</strong>
+              <div class="meta">${esc([v.speaker, v.duration].filter(Boolean).join(" · "))}</div>
+              <div class="actions">
+                ${href ? `<a class="btn-primary" href="${esc(href)}" target="_blank" rel="noopener">Watch Video</a>` : ""}
+              </div>
+            </article>`;
+          }).join("")
+        : `<div class="empty">No videos match yet. Add entries to videos.json.</div>`;
+    }
+
+    function renderSermons() {
+      const list = sermons.filter(s => matchesSearchAndTopic(`${s.title} ${s.date} ${s.summary} ${s.topic}`, s.topic));
+      document.getElementById("sermons-count").textContent = `${list.length} item(s)`;
+      document.getElementById("sermons-grid").innerHTML = list.length
+        ? list.map(s => {
+            const href = safeUrl(s.url) || "https://www.alislam.org/friday-sermon/archives/";
+            return `<article class="card">
+              <strong>${esc(s.title || "Friday Sermon")}</strong>
+              <div class="meta">${esc(s.date || "")}</div>
+              <div class="meta">${esc(s.summary || "")}</div>
+              <div class="actions">
+                <a class="btn-primary" href="${esc(href)}" target="_blank" rel="noopener">View Sermon</a>
+              </div>
+            </article>`;
+          }).join("")
+        : `<div class="empty">No Friday sermons listed yet. Add a sermons array to catalog.json.</div>`;
+    }
+
     function renderGrid() {
       const term = document.getElementById("q").value.trim().toLowerCase();
       const list = files.filter(f => !term || f.toLowerCase().includes(term));
+      document.getElementById("library-count").textContent = `${list.length} PDF(s)`;
       document.getElementById("library").innerHTML = list.length
         ? list.map(f => `<article class="card"><strong>${esc(f.replace(/\.pdf$/i,""))}</strong><div class="meta">${esc(f)}</div><div class="actions"><button class="btn-primary" onclick="openPdf('${esc(f)}')">View PDF</button><button onclick="setFocus('${esc(f)}');document.getElementById('ai-drawer').classList.add('open')">Ask AI</button></div></article>`).join("")
         : `<div class="card"><strong>No PDFs in ./pdfs yet</strong><div class="meta">Drop PDFs into the pdfs folder, then click Audit SHA-256 or run /reindex.</div></div>`;
+      renderQuran();
+      renderArticles();
+      renderVideos();
+      renderSermons();
     }
 
     async function boot() {
-      const cat = await (await fetch("/catalog")).json();
+      const cat = await fetchJsonSafe(["/catalog", "/catalog.json"], {});
       if (cat.featured) {
-        document.getElementById("hero-title").textContent = cat.featured.title;
-        document.getElementById("hero-sub").textContent = cat.featured.subtitle;
+        document.getElementById("hero-title").textContent = cat.featured.title || "Al Islam Digital Archive";
+        document.getElementById("hero-sub").textContent = cat.featured.subtitle || "Drop PDFs into ./pdfs and verify integrity anytime.";
       }
-      const topics = cat.topics || ["All"];
-      document.getElementById("topics").innerHTML = topics.map(t => `<button class="pill ${t===activeTopic?'active':''}" onclick="activeTopic='${esc(t)}';boot()">${esc(t)}</button>`).join("");
-      const h = await (await fetch("/health")).json();
-      document.getElementById("status-pill").textContent = `PDFs: ${h.pdf_count} · AI: ${h.gemini_enabled ? "Gemini" : "Local"}`;
-      const p = await (await fetch("/pdfs")).json();
-      files = p.files || [];
+      sermons = Array.isArray(cat.sermons) ? cat.sermons : [];
+
+      const topics = Array.isArray(cat.topics) && cat.topics.length ? cat.topics : ["All", "Quran", "Articles", "Videos", "Friday Sermons"];
+      document.getElementById("topics").innerHTML = topics.map(t =>
+        `<button class="pill ${t===activeTopic?'active':''}" onclick="activeTopic='${esc(t)}';renderGrid();updateTopicPills()">${esc(t)}</button>`
+      ).join("");
+
+      const [h, p, artJson, vidJson] = await Promise.all([
+        fetchJsonSafe(["/health"], { pdf_count: 0, gemini_enabled: false }),
+        fetchJsonSafe(["/pdfs"], { files: [] }),
+        fetchJsonSafe(["/articles.json", "/api/articles"], { articles: [] }),
+        fetchJsonSafe(["/videos.json", "/api/videos"], { videos: [] })
+      ]);
+
+      document.getElementById("status-pill").textContent = `PDFs: ${h.pdf_count ?? 0} · AI: ${h.gemini_enabled ? "Gemini" : "Local"}`;
+      files = Array.isArray(p.files) ? p.files : [];
+      articles = Array.isArray(artJson.articles) ? artJson.articles : (Array.isArray(artJson) ? artJson : []);
+      videos = Array.isArray(vidJson.videos) ? vidJson.videos : (Array.isArray(vidJson) ? vidJson : []);
+
       renderGrid();
+      setFocus(focusedPdf);
+    }
+
+    function updateTopicPills() {
+      document.querySelectorAll("#topics .pill").forEach(btn => {
+        btn.classList.toggle("active", btn.textContent === activeTopic);
+      });
     }
 
     document.getElementById("menu-btn").onclick = () => document.getElementById("nav-drawer").classList.toggle("open");
-    document.querySelectorAll("#nav-drawer a[data-sec]").forEach(a => a.onclick = () => { activeSection = a.dataset.sec; setFocus(focusedPdf); });
+    document.querySelectorAll("#nav-drawer a[data-sec]").forEach(a => {
+      a.onclick = () => {
+        activeSection = a.dataset.sec;
+        document.querySelectorAll("#nav-drawer a[data-sec]").forEach(x => x.classList.toggle("active", x === a));
+        document.getElementById("nav-drawer").classList.remove("open");
+        setFocus(focusedPdf);
+      };
+    });
     document.getElementById("q").oninput = renderGrid;
     document.getElementById("fab-ai").onclick = () => document.getElementById("ai-drawer").classList.add("open");
     document.getElementById("ai-close").onclick = () => document.getElementById("ai-drawer").classList.remove("open");
-    document.getElementById("reader-close").onclick = () => { document.getElementById("reader-modal").classList.remove("open"); document.getElementById("reader-frame").src = "about:blank"; };
-    document.getElementById("reader-ask").onclick = () => { document.getElementById("reader-modal").classList.remove("open"); document.getElementById("ai-drawer").classList.add("open"); };
+    document.getElementById("reader-close").onclick = () => {
+      document.getElementById("reader-modal").classList.remove("open");
+      document.getElementById("reader-frame").src = "about:blank";
+    };
+    document.getElementById("reader-ask").onclick = () => {
+      document.getElementById("reader-modal").classList.remove("open");
+      document.getElementById("ai-drawer").classList.add("open");
+    };
 
     document.getElementById("audit-btn").onclick = async () => {
       const key = prompt("Enter ISLAMICAI_API_KEY (leave blank if unset):") || "";
@@ -165,7 +382,7 @@
       const r = await fetch(`/search/google?q=${encodeURIComponent(q)}`);
       const d = await r.json();
       document.getElementById("google-box").innerHTML = d.enabled
-        ? `<h3>Google Results</h3>` + d.results.map(x => `<div class="card" style="margin-bottom:8px"><a href="${esc(x.link)}" target="_blank" rel="noopener"><strong>${esc(x.title)}</strong></a><div class="meta">${esc(x.snippet)}</div></div>`).join("")
+        ? `<h3>Google Results</h3>` + d.results.map(x => `<div class="card" style="margin-bottom:8px"><a href="${esc(safeUrl(x.link) || "#")}" target="_blank" rel="noopener"><strong>${esc(x.title)}</strong></a><div class="meta">${esc(x.snippet)}</div></div>`).join("")
         : `<div class="meta">Google Custom Search not configured (set GOOGLE_CSE_KEY and GOOGLE_CSE_CX on Render).</div>`;
     };
 
@@ -180,7 +397,13 @@
       const r = await fetch("/ai/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question, session_id: sid, filename: focusedPdf || null, compare_all: document.getElementById("compare-all").checked, active_section: activeSection })
+        body: JSON.stringify({
+          question,
+          session_id: sid,
+          filename: focusedPdf || null,
+          compare_all: document.getElementById("compare-all").checked,
+          active_section: activeSection
+        })
       });
       const d = await r.json();
       chat.innerHTML += `<div class="msg bot">${esc(d.answer || "Error")}</div>`;
