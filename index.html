@@ -134,6 +134,15 @@
     <div style="padding:8px 12px;border-bottom:1px solid var(--line);font-size:.84rem">
       <label><input type="checkbox" id="compare-all" /> Compare across all PDFs</label>
     </div>
+    <div class="ai-toolbar" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0;">
+  <select id="ai-pdf-select" style="flex:1;min-width:180px;padding:6px;">
+    <option value="">Loading PDFs...</option>
+  </select>
+  <button type="button" id="ai-new-chat">New Chat</button>
+  <button type="button" id="ai-toggle-history">History</button>
+</div>
+<div id="ai-history-panel" style="display:none;max-height:180px;overflow:auto;border:1px solid #ddd;padding:8px;margin-bottom:8px;border-radius:6px;"></div>
+
     <div class="chat" id="chat"></div>
     <form id="ai-form" style="display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)">
       <input id="ai-input" type="text" placeholder="Ask about this section or PDF…" style="flex:1;padding:9px;border:1px solid var(--line);border-radius:8px" required />
