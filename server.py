@@ -321,4 +321,4 @@ async def ai_ask(req: AskRequest):
 
     cache = load_json(CACHE_PATH, {})
     idx = load_json(INDEX_PATH, {})
-    terms =
+   terms = [t for t in re.findall(r"[A-Za-z0-9]{3,}", q.lower())]

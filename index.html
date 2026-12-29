@@ -47,7 +47,7 @@
     .ai-toolbar select{flex:1;min-width:160px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff}
     .ai-history-panel{display:none;max-height:220px;overflow-y:auto;border-bottom:1px solid var(--line);padding:10px 12px;background:#fafcfb;font-size:.85rem}
     .history-item{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 10px;margin-bottom:8px;cursor:pointer}
-    .history-item:hover{border-color:var(--accent)}
+    .history-item:hover,.history-item.active{border-color:var(--accent);background:#f1f8f2}
     .history-meta{font-size:.75rem;color:var(--muted);margin-bottom:4px}
   </style>
 </head>
@@ -248,6 +248,12 @@
         }
       };
 
+      const fmtTs = ts => {
+        const n = Number(ts);
+        if (!Number.isFinite(n) || n <= 0) return "";
+        return new Date(n * 1000).toLocaleString();
+      };
+
       async function fetchJsonSafe(urls, fallback) {
         for (const url of urls) {
           try {
@@ -264,11 +270,9 @@
           ...state.files.map(f => `<option value="${esc(f)}">${esc(f)}</option>`)
         ];
         el.pdfSelect.innerHTML = options.join("");
-        if (state.focusedPdf && state.files.includes(state.focusedPdf)) {
-          el.pdfSelect.value = state.focusedPdf;
-        } else {
-          el.pdfSelect.value = "";
-        }
+        el.pdfSelect.value = (state.focusedPdf && state.files.includes(state.focusedPdf))
+          ? state.focusedPdf
+          : "";
       }
 
       function updateContextLabel() {
@@ -284,10 +288,17 @@
         updateContextLabel();
       }
 
-      function appendMessage(role, text) {
+      function appendMessage(role, text, citations = []) {
         const div = document.createElement("div");
         div.className = `msg ${role === "user" ? "user" : "bot"}`;
         div.textContent = text;
+        if (role !== "user" && Array.isArray(citations) && citations.length) {
+          const citeLine = document.createElement("div");
+          citeLine.className = "meta";
+          citeLine.style.marginTop = "6px";
+          citeLine.textContent = "Sources: " + citations.map(c => `${c.filename} p.${c.page}`).join(", ");
+          div.appendChild(citeLine);
+        }
         el.chat.appendChild(div);
         el.chat.scrollTop = el.chat.scrollHeight;
       }
@@ -302,10 +313,13 @@
         el.readerModal.classList.add("open");
       }
 
-      function openDrawer(filename) {
+      async function openDrawer(filename) {
         if (typeof filename === "string") setFocus(filename);
         el.drawer.classList.add("open");
-        if (state.historyOpen) loadHistory();
+        if (!el.chat.children.length) {
+          await hydrateSession(sid, { syncPdf: false });
+        }
+        if (state.historyOpen) await loadHistory();
       }
 
       function matchesSearchAndTopic(text, topic) {
@@ -430,6 +444,23 @@
         });
       }
 
+      async function hydrateSession(sessionId, { syncPdf = true } = {}) {
+        el.chat.innerHTML = "";
+        try {
+          const res = await fetch(`/ai/history?session_id=${encodeURIComponent(sessionId)}`, { cache: "no-store" });
+          if (!res.ok) return;
+          const data = await res.json();
+          const msgs = Array.isArray(data.messages) ? data.messages : [];
+          for (const m of msgs) {
+            appendMessage(m.role, m.content);
+          }
+          if (syncPdf) {
+            const lastFile = [...msgs].reverse().find(m => m.filename)?.filename || "";
+            if (lastFile) setFocus(lastFile);
+          }
+        } catch {}
+      }
+
       async function loadHistory() {
         el.historyPanel.innerHTML = `<div class="meta">Loading history…</div>`;
         try {
@@ -446,12 +477,18 @@
               sessionsHtml = `
                 <div style="margin-bottom:8px">
                   <div class="history-meta"><strong>Saved Chats</strong></div>
-                  ${sessions.map(s => `
-                    <div class="history-item" data-session-id="${esc(s.session_id || s.id || "")}">
-                      <div class="history-meta">${esc(s.filename || "All PDFs")} · ${esc(s.updated_at || "")}</div>
-                      <div>${esc(s.preview || s.session_id || "Chat session")}</div>
-                    </div>
-                  `).join("")}
+                  ${sessions.map(s => {
+                    const id = s.session_id || s.id || "";
+                    const when = s.updated_at || fmtTs(s.last_ts);
+                    const count = Number.isFinite(Number(s.message_count)) ? `${s.message_count} msg` : "";
+                    const meta = [s.filename || "All PDFs", count, when].filter(Boolean).join(" · ");
+                    return `
+                      <div class="history-item ${id === sid ? "active" : ""}" data-session-id="${esc(id)}">
+                        <div class="history-meta">${esc(meta)}</div>
+                        <div>${esc(s.preview || id || "Chat session")}</div>
+                      </div>
+                    `;
+                  }).join("")}
                 </div>
               `;
             }
@@ -515,8 +552,7 @@
         updateContextLabel();
       }
 
-      // Event delegation for card buttons
-      document.addEventListener("click", e => {
+      document.addEventListener("click", async e => {
         const openBtn = e.target.closest("[data-open-pdf]");
         if (openBtn) return openPdf(openBtn.dataset.openPdf);
 
@@ -528,14 +564,17 @@
           state.activeTopic = topicBtn.dataset.topic;
           updateTopicPills();
           renderGrid();
+          return;
         }
 
         const sessionItem = e.target.closest(".history-item[data-session-id]");
         if (sessionItem) {
-          sid = sessionItem.dataset.sessionId;
+          const picked = sessionItem.dataset.sessionId;
+          if (!picked) return;
+          sid = picked;
           localStorage.setItem(SID_KEY, sid);
-          el.chat.innerHTML = "";
-          loadHistory();
+          await hydrateSession(sid, { syncPdf: true });
+          if (state.historyOpen) await loadHistory();
         }
       });
 
@@ -553,7 +592,13 @@
       el.fabAi.onclick = () => openDrawer();
       el.aiClose.onclick = () => el.drawer.classList.remove("open");
 
-      el.compareAll.onchange = updateContextLabel;
+      el.compareAll.onchange = () => {
+        if (el.compareAll.checked) {
+          setFocus("");
+        }
+        updateContextLabel();
+      };
+
       el.pdfSelect.onchange = () => {
         const selected = el.pdfSelect.value;
         if (selected) el.compareAll.checked = false;
@@ -621,7 +666,7 @@
             })
           });
           const d = await r.json();
-          appendMessage("bot", d.answer || d.detail || "Error");
+          appendMessage("bot", d.answer || d.detail || "Error", d.citations);
           if (state.historyOpen) await loadHistory();
         } catch {
           appendMessage("bot", "Network error while asking AI.");
