@@ -321,4 +321,93 @@ async def ai_ask(req: AskRequest):
 
     cache = load_json(CACHE_PATH, {})
     idx = load_json(INDEX_PATH, {})
-   terms = [t for t in re.findall(r"[A-Za-z0-9]{3,}", q.lower())]
+    terms = [t for t in re.findall(r"[A-Za-z0-9]{3,}", q.lower())]
+
+    selected_file = Path(req.filename).name if req.filename else None
+    strict_mode = bool(selected_file and not req.compare_all and req.strict_filename)
+
+    if selected_file and not req.compare_all:
+        if selected_file in cache:
+            targets = [selected_file]
+        elif strict_mode:
+            targets = []
+        else:
+            targets = sorted(cache.keys())
+    else:
+        targets = sorted(cache.keys())
+
+    snippets = []
+    for fname in targets:
+        pages = cache.get(fname, [])
+        for pg in pages:
+            txt = pg.get("text", "")
+            score = sum(txt.lower().count(t) for t in terms)
+            if score > 0:
+                snippets.append((score, fname, pg.get("page", 1), txt[:500].replace("\n", " ")))
+        if not snippets and selected_file == fname and pages:
+            for pg in pages[:2]:
+                txt = (pg.get("text") or "").strip()
+                if txt:
+                    snippets.append((1, fname, pg.get("page", 1), txt[:500].replace("\n", " ")))
+
+    snippets.sort(key=lambda x: x[0], reverse=True)
+    top = snippets[:6]
+
+    context_block = "\n".join(f"[{f} p.{p}] {s}" for _, f, p, s in top)
+    citations = [{"filename": f, "page": p} for _, f, p, _ in top]
+
+    if strict_mode and not top:
+        answer = (
+            f"No cached text passages were found for **{selected_file}** to answer that question. "
+            "Try reindexing or enabling 'Compare across all PDFs' if you want to search other books."
+        )
+    elif GEMINI_API_KEY:
+        scope_rule = (
+            f"STRICT SCOPE: Answer ONLY from passages belonging to '{selected_file}'. "
+            "Never cite or mention any other PDF. If the passages do not contain the answer, say so clearly."
+            if strict_mode
+            else "Use the archive passages below and cite [filename p.X]."
+        )
+        prompt = (
+            f"You are the AI assistant inside Al Islam Archive (section: {req.active_section}, "
+            f"focused_pdf: {selected_file or 'all'}, indexed_pdfs: {len(idx)}).\n"
+            f"{scope_rule}\n\n"
+            f"PASSAGES:\n{context_block or 'No local PDF text cached yet.'}\n\nQUESTION: {q}"
+        )
+        async with httpx.AsyncClient(timeout=25) as client:
+            r = await client.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent",
+                params={"key": GEMINI_API_KEY},
+                json={"contents": [{"parts": [{"text": prompt}]}]},
+            )
+            r.raise_for_status()
+            body = r.json()
+        candidates = body.get("candidates") or []
+        parts = (candidates[0].get("content") or {}).get("parts") or [] if candidates else []
+        answer = "\n".join(p.get("text", "") for p in parts).strip() or "No response generated."
+    else:
+        if top:
+            answer = "Archive matches:\n\n" + "\n\n".join(f"• [{f}, p.{p}] {s}" for _, f, p, s in top)
+        else:
+            answer = (
+                f"Archive status: {len(idx)} PDF(s) indexed, section '{req.active_section}'. "
+                "Add PDFs to ./pdfs and set GEMINI_API_KEY in Render for full generative answers."
+            )
+
+    with get_db() as conn:
+        conn.execute(
+            "INSERT INTO chat_history (session_id, role, content, filename, ts) VALUES (?, ?, ?, ?, ?)",
+            (req.session_id, "user", q, selected_file, time.time()),
+        )
+        conn.execute(
+            "INSERT INTO chat_history (session_id, role, content, filename, ts) VALUES (?, ?, ?, ?, ?)",
+            (req.session_id, "assistant", answer, selected_file, time.time()),
+        )
+
+    return {
+        "answer": answer,
+        "citations": citations,
+        "gemini_used": bool(GEMINI_API_KEY),
+        "filename": selected_file,
+        "strict_filename": strict_mode,
+    }
