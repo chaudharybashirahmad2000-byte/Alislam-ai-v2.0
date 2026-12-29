@@ -1,5 +1,8 @@
 ﻿__pycache__/
 *.pyc
-.venv/
-chat_history.db
 .env
+*.db
+*.db-wal
+*.db-shm
+alislam_index.json
+pdf_text_cache.json
