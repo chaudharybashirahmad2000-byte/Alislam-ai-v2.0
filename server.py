@@ -1287,7 +1287,7 @@ async def ai_ask(req: AskRequest):
     top = snippets[:6]
 
     web_results = []
-    if req.include_web:
+    if True:  # Always-on web search for HUD
         try:
             web_payload = await run_google_cse(q=q, scope=req.web_scope, num=4)
             web_results = web_payload.get("results", [])

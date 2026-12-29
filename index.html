@@ -31,6 +31,9 @@
       gap: 12px;
       align-items: center;
       justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 20;
     }
     .brand { font-weight: 700; font-size: 1.1rem; }
     .search-bar {
@@ -70,11 +73,12 @@
       padding: 20px;
       margin-bottom: 16px;
     }
-    .tabs, .facets, .actions {
+    .menu-bar, .facets, .actions {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
       margin: 10px 0;
+      align-items: center;
     }
     button, select {
       border: 1px solid var(--border);
@@ -86,6 +90,12 @@
       cursor: pointer;
     }
     button.primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    button.active-nav {
       background: var(--accent);
       color: var(--accent-ink);
       border-color: var(--accent);
@@ -104,9 +114,18 @@
     }
     .tile h4 { margin: 0 0 4px; font-size: 0.98rem; }
     .meta { color: var(--muted); font-size: 0.82rem; margin-bottom: 8px; }
+    .pill {
+      display: inline-block;
+      background: #dff0e7;
+      color: #145333;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 0.76rem;
+      font-weight: 600;
+    }
     .ai-panel {
       position: sticky;
-      top: 16px;
+      top: 76px;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 12px;
@@ -114,7 +133,7 @@
       display: flex;
       flex-direction: column;
       gap: 10px;
-      max-height: calc(100vh - 32px);
+      max-height: calc(100vh - 96px);
     }
     .chat-log {
       flex: 1;
@@ -171,13 +190,20 @@
       border-radius: 8px;
       margin-bottom: 10px;
     }
+    .qa-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+      background: var(--surface-alt);
+    }
   </style>
 </head>
 <body>
   <header>
     <div class="brand">Al Islam Archive HUD</div>
     <div class="search-bar">
-      <input id="global-search" type="search" placeholder="Search PDFs, 114 Quran Surahs, bookmarks..." />
+      <input id="global-search" type="search" placeholder="Search PDFs, 114 Quran Surahs, articles, videos, sermons, Ask Islam..." />
     </div>
     <select id="lang-select">
       <option value="en">English</option>
@@ -191,18 +217,37 @@
     <section>
       <div class="hero">
         <h1 style="margin:0 0 6px;">Al Islam Digital Archive</h1>
-        <p style="margin:0;opacity:.92;">In-page 114-Surah Quran reader, resilient PDF preview, bookmarks, and Gemini AI.</p>
+        <p style="margin:0;opacity:.92;">Full HUD menu, 114-Surah in-page reader, PDF library, articles, videos, sermons, feeds &amp; always-on web AI.</p>
       </div>
 
       <div class="card">
-        <div class="tabs">
-          <button class="primary" data-tab="all">All</button>
+        <nav class="menu-bar" aria-label="Archive Sections">
+          <button class="active-nav" data-tab="all">All</button>
           <button data-tab="quran">Quran (114)</button>
           <button data-tab="library">PDF Library</button>
+          <button data-tab="articles">Articles</button>
+          <button data-tab="videos">Videos</button>
+          <button data-tab="sermons">Sermons</button>
+          <button data-tab="ask-islam">Ask Islam</button>
+          <button data-tab="feeds">Feeds &amp; Sync</button>
           <button data-tab="bookmarks">Bookmarks</button>
+        </nav>
+
+        <div class="facets">
+          <select id="facet-author"><option value="">All Authors / Speakers</option></select>
+          <select id="facet-year"><option value="">All Years</option></select>
+          <select id="facet-collection"><option value="">All Collections</option></select>
+          <select id="facet-lang"><option value="">All Content Languages</option></select>
+          <button id="facet-reset" type="button">Reset Filters</button>
         </div>
-        <div id="quran-status" class="meta">Loading chapters...</div>
-        <div id="quran-grid" class="grid"></div>
+      </div>
+
+      <div class="card" id="quran-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <h3 style="margin:0;">Holy Quran &amp; Chapters</h3>
+          <span id="quran-status" class="meta" style="margin:0;">Loading chapters...</span>
+        </div>
+        <div id="quran-grid" class="grid" style="margin-top:10px;"></div>
       </div>
 
       <div class="card" id="library-card">
@@ -210,24 +255,67 @@
         <div id="pdf-grid" class="grid"></div>
       </div>
 
+      <div class="card" id="articles-card">
+        <h3 style="margin-top:0;">Articles &amp; Periodicals</h3>
+        <div id="articles-grid" class="grid"></div>
+      </div>
+
+      <div class="card" id="videos-card">
+        <h3 style="margin-top:0;">Videos &amp; MTA</h3>
+        <div id="videos-grid" class="grid"></div>
+      </div>
+
+      <div class="card" id="sermons-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <h3 style="margin:0;">Friday Sermons Archive</h3>
+          <select id="sermon-year"><option value="">All Sermon Years</option></select>
+        </div>
+        <div id="sermons-grid" class="grid" style="margin-top:10px;"></div>
+      </div>
+
+      <div class="card" id="ask-islam-card">
+        <h3 style="margin-top:0;">Ask Islam Q&amp;A</h3>
+        <div id="ask-islam-list" class="meta">Loading Q&amp;A...</div>
+      </div>
+
+      <div class="card" id="feeds-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <h3 style="margin:0;">Live Feeds &amp; Watch Sync</h3>
+          <div class="actions" style="margin:0;">
+            <span id="sync-status" class="meta" style="margin:0;">Checking sync...</span>
+            <button id="sync-now-btn" class="primary" type="button">Sync Now</button>
+          </div>
+        </div>
+        <div id="feeds-list" class="grid" style="margin-top:10px;"></div>
+      </div>
+
       <div class="card" id="bookmarks-card">
-        <h3 style="margin-top:0;">Bookmarks & Progress</h3>
+        <h3 style="margin-top:0;">Bookmarks &amp; Reading Progress</h3>
+        <div id="progress-list" class="meta" style="margin-bottom:10px;"></div>
         <div id="bookmarks-list" class="meta">No bookmarks saved yet.</div>
       </div>
     </section>
 
     <aside class="ai-panel">
-      <div>
-        <strong>Archive AI</strong>
-        <div id="ai-focus" class="meta">Focus: All archive PDFs</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <div>
+          <strong>Archive AI</strong>
+          <div id="ai-focus" class="meta" style="margin:0;">Focus: All archive PDFs</div>
+        </div>
+        <button id="new-chat-btn" type="button">New Chat</button>
       </div>
       <div class="facets">
         <label><input type="checkbox" id="compare-all" /> Compare all PDFs</label>
-        <label><input type="checkbox" id="include-web" /> Include web</label>
+        <label title="Always enabled on this site">
+          <input type="checkbox" id="include-web" checked disabled /> Include web <span class="pill">ALWAYS ON</span>
+        </label>
       </div>
+      <select id="session-select" title="Recent sessions">
+        <option value="">Current Session</option>
+      </select>
       <div id="chat-log" class="chat-log"></div>
       <form id="ai-form" style="display:flex;gap:8px;">
-        <input id="ai-input" type="text" placeholder="Ask about the focused PDF or Quran..." style="flex:1;padding:9px 10px;border:1px solid var(--border);border-radius:8px;" required />
+        <input id="ai-input" type="text" placeholder="Ask about the focused PDF, Quran, or web..." style="flex:1;padding:9px 10px;border:1px solid var(--border);border-radius:8px;" required />
         <button class="primary" type="submit">Send</button>
       </form>
     </aside>
@@ -238,6 +326,8 @@
       <div class="modal-bar">
         <strong id="viewer-title">Reader</strong>
         <div class="actions" style="margin:0;">
+          <button id="viewer-copy-cite" type="button">Copy Citation</button>
+          <button id="viewer-copy-bib" type="button">BibTeX</button>
           <button id="viewer-open-tab" type="button">Open Tab</button>
           <button id="viewer-download" type="button">Download</button>
           <button id="viewer-close" type="button">Close</button>
@@ -248,12 +338,20 @@
   </div>
 
   <script nonce="__CSP_NONCE__">
+    const ALWAYS_INCLUDE_WEB = true;
     const state = {
       chapters: [],
       pdfs: [],
+      articles: [],
+      videos: [],
+      sermons: [],
+      askIslam: [],
+      feeds: [],
+      progress: [],
       focusedPdf: null,
       sessionId: "hud-" + Math.random().toString(36).slice(2, 10),
       activeTab: "all",
+      viewerTitle: "",
       viewerUrl: null,
       viewerBlobUrl: null,
       viewerDownloadUrl: null,
@@ -277,9 +375,16 @@
       log.scrollTop = log.scrollHeight;
     }
 
+    function lockWebAlwaysOn() {
+      const cb = document.getElementById("include-web");
+      if (cb) {
+        cb.checked = true;
+        cb.disabled = true;
+      }
+    }
+
     async function closeViewer() {
-      const modal = document.getElementById("viewer-modal");
-      modal.classList.remove("open");
+      document.getElementById("viewer-modal").classList.remove("open");
       if (state.viewerBlobUrl) {
         URL.revokeObjectURL(state.viewerBlobUrl);
         state.viewerBlobUrl = null;
@@ -287,14 +392,25 @@
       document.getElementById("viewer-body").innerHTML = "";
     }
 
+    async function saveProgress(filename, page = 1) {
+      await fetch("/progress", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ filename, page, lang: document.getElementById("lang-select").value }),
+      }).catch(() => {});
+      loadProgress();
+    }
+
     async function openPdfInModal(filename) {
       const modal = document.getElementById("viewer-modal");
       const body = document.getElementById("viewer-body");
+      state.viewerTitle = filename;
       document.getElementById("viewer-title").textContent = filename;
       state.viewerUrl = `/files/${encodeURIComponent(filename)}`;
       state.viewerDownloadUrl = `/files/${encodeURIComponent(filename)}?download=1`;
       body.innerHTML = `<div class="meta">Loading PDF preview...</div>`;
       modal.classList.add("open");
+      saveProgress(filename, 1);
 
       try {
         const res = await fetch(state.viewerUrl);
@@ -323,7 +439,8 @@
 
       const res = await fetch(`/quran/chapters/${surahNum}`);
       const data = await res.json();
-      document.getElementById("viewer-title").textContent = `${data.surah}. ${data.name} (${data.arabic})`;
+      state.viewerTitle = `${data.surah}. ${data.name} (${data.arabic})`;
+      document.getElementById("viewer-title").textContent = state.viewerTitle;
       state.viewerUrl = data.file_url || null;
       state.viewerDownloadUrl = data.file_url ? `${data.file_url}?download=1` : null;
 
@@ -342,11 +459,24 @@
       });
     }
 
-    async function saveBookmark(itemType, itemKey, title) {
+    async function copyCitation(fmt) {
+      if (!state.viewerTitle) return;
+      const params = new URLSearchParams({
+        title: state.viewerTitle,
+        source: state.viewerUrl || "Al Islam Archive",
+        fmt,
+      });
+      const res = await fetch(`/citations/export?${params.toString()}`);
+      const txt = await res.text();
+      await navigator.clipboard?.writeText(txt).catch(() => {});
+      appendMsg("assistant", `Copied ${fmt.toUpperCase()} citation:\n${txt}`);
+    }
+
+    async function saveBookmark(itemType, itemKey, title, url = null) {
       const res = await fetch("/bookmarks", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ item_type: itemType, item_key: itemKey, title }),
+        body: JSON.stringify({ item_type: itemType, item_key: itemKey, title, url }),
       });
       if (res.ok) loadBookmarks();
     }
@@ -360,11 +490,55 @@
         box.textContent = "No bookmarks saved yet.";
         return;
       }
-      box.innerHTML = items.map(b => `<div class="tile" style="margin-bottom:8px;"><strong>${escapeHtml(b.title)}</strong> <span class="meta">(${escapeHtml(b.item_type)})</span></div>`).join("");
+      box.innerHTML = items.map(b => `
+        <div class="tile" style="margin-bottom:8px;">
+          <strong>${escapeHtml(b.title)}</strong> <span class="meta">(${escapeHtml(b.item_type)})</span>
+        </div>`).join("");
+    }
+
+    async function loadProgress() {
+      const res = await fetch("/progress");
+      const data = await res.json();
+      const items = data.progress || [];
+      document.getElementById("progress-list").innerHTML = items.length
+        ? "Recent reading progress: " + items.slice(0, 5).map(p => `${escapeHtml(p.filename)} (p.${p.page})`).join(" · ")
+        : "No reading progress recorded yet.";
+    }
+
+    async function loadSessions() {
+      const res = await fetch("/ai/sessions?limit=20");
+      const data = await res.json();
+      const sel = document.getElementById("session-select");
+      const opts = [`<option value="${escapeHtml(state.sessionId)}">Current: ${escapeHtml(state.sessionId)}</option>`];
+      for (const s of data.sessions || []) {
+        if (s.session_id !== state.sessionId) {
+          opts.push(`<option value="${escapeHtml(s.session_id)}">${escapeHtml(s.session_id)} (${s.message_count})</option>`);
+        }
+      }
+      sel.innerHTML = opts.join("");
+    }
+
+    function matchesFacets(item) {
+      const author = document.getElementById("facet-author").value;
+      const year = document.getElementById("facet-year").value;
+      const col = document.getElementById("facet-collection").value;
+      const lang = document.getElementById("facet-lang").value;
+      const itemAuthor = String(item.author || item.speaker || "");
+      const itemYear = String(item.year || String(item.date || "").slice(0, 4));
+      const itemCol = String(item.collection || item.topic || "");
+      const itemLang = String(item.lang || "").toLowerCase();
+      if (author && itemAuthor !== author) return false;
+      if (year && itemYear !== year) return false;
+      if (col && itemCol !== col) return false;
+      if (lang && itemLang !== lang) return false;
+      return true;
     }
 
     function renderAll() {
+      lockWebAlwaysOn();
       const q = document.getElementById("global-search").value.trim().toLowerCase();
+      const tab = state.activeTab;
+
       const filteredChapters = state.chapters.filter(c =>
         !q || `${c.surah} ${c.name} ${c.arabic} ${c.revelation}`.toLowerCase().includes(q)
       );
@@ -381,7 +555,7 @@
       `).join("");
 
       const filteredPdfs = state.pdfs.filter(f => !q || f.toLowerCase().includes(q));
-      document.getElementById("pdf-grid").innerHTML = filteredPdfs.map(f => `
+      document.getElementById("pdf-grid").innerHTML = filteredPdfs.length ? filteredPdfs.map(f => `
         <div class="tile">
           <h4>${escapeHtml(f)}</h4>
           <div class="meta">Local PDF</div>
@@ -391,15 +565,73 @@
             <button data-bm-pdf="${escapeHtml(f)}">Bookmark</button>
           </div>
         </div>
-      `).join("");
+      `).join("") : `<div class="meta">No PDFs match.</div>`;
 
-      const showQuran = state.activeTab === "all" || state.activeTab === "quran";
-      const showLib = state.activeTab === "all" || state.activeTab === "library";
-      const showBm = state.activeTab === "all" || state.activeTab === "bookmarks";
-      document.getElementById("quran-grid").style.display = showQuran ? "grid" : "none";
-      document.getElementById("quran-status").style.display = showQuran ? "block" : "none";
-      document.getElementById("library-card").style.display = showLib ? "block" : "none";
-      document.getElementById("bookmarks-card").style.display = showBm ? "block" : "none";
+      const filteredArticles = state.articles.filter(a => matchesFacets(a) && (!q || JSON.stringify(a).toLowerCase().includes(q)));
+      document.getElementById("articles-grid").innerHTML = filteredArticles.length ? filteredArticles.map(a => `
+        <div class="tile">
+          <h4>${escapeHtml(a.title || "Article")}</h4>
+          <div class="meta">${escapeHtml(a.author || "")} ${a.date ? "· " + escapeHtml(a.date) : ""}</div>
+          <div class="actions">
+            ${a.url ? `<a href="${escapeHtml(a.url)}" target="_blank" rel="noopener"><button type="button">Open</button></a>` : ""}
+            <button data-bm-generic="article" data-bm-key="${escapeHtml(a.title || "article")}" data-bm-title="${escapeHtml(a.title || "Article")}" data-bm-url="${escapeHtml(a.url || "")}">Bookmark</button>
+          </div>
+        </div>
+      `).join("") : `<div class="meta">No articles match yet.</div>`;
+
+      const filteredVideos = state.videos.filter(v => matchesFacets(v) && (!q || JSON.stringify(v).toLowerCase().includes(q)));
+      document.getElementById("videos-grid").innerHTML = filteredVideos.length ? filteredVideos.map(v => `
+        <div class="tile">
+          <h4>${escapeHtml(v.title || "Video")}</h4>
+          <div class="meta">${escapeHtml(v.speaker || v.author || "MTA")} ${v.date ? "· " + escapeHtml(v.date) : ""}</div>
+          <div class="actions">
+            ${v.url ? `<a href="${escapeHtml(v.url)}" target="_blank" rel="noopener"><button type="button">Watch</button></a>` : ""}
+          </div>
+        </div>
+      `).join("") : `<div class="meta">No videos match yet.</div>`;
+
+      const sermonYear = document.getElementById("sermon-year").value;
+      const filteredSermons = state.sermons.filter(s => {
+        const yr = String(s.year || String(s.date || "").slice(0, 4) || "");
+        if (sermonYear && yr !== sermonYear) return false;
+        return matchesFacets(s) && (!q || JSON.stringify(s).toLowerCase().includes(q));
+      });
+      document.getElementById("sermons-grid").innerHTML = filteredSermons.length ? filteredSermons.map(s => `
+        <div class="tile">
+          <h4>${escapeHtml(s.title || "Friday Sermon")}</h4>
+          <div class="meta">${escapeHtml(s.date || s.year || "")}</div>
+          <div class="actions">
+            ${s.url ? `<a href="${escapeHtml(s.url)}" target="_blank" rel="noopener"><button type="button">Open</button></a>` : ""}
+          </div>
+        </div>
+      `).join("") : `<div class="meta">No sermons match yet.</div>`;
+
+      const filteredQa = state.askIslam.filter(item => !q || JSON.stringify(item).toLowerCase().includes(q));
+      document.getElementById("ask-islam-list").innerHTML = filteredQa.length ? filteredQa.map(item => `
+        <div class="qa-item">
+          <strong>${escapeHtml(item.question || "Question")}</strong>
+          <div class="meta" style="margin-top:4px;">${escapeHtml(item.answer || "")}</div>
+        </div>
+      `).join("") : "No Ask Islam entries match yet.";
+
+      const filteredFeeds = state.feeds.filter(f => !q || JSON.stringify(f).toLowerCase().includes(q));
+      document.getElementById("feeds-list").innerHTML = filteredFeeds.length ? filteredFeeds.slice(0, 12).map(f => `
+        <div class="tile">
+          <h4>${escapeHtml(f.title || "Feed Item")}</h4>
+          <div class="meta">${escapeHtml(f.kind || "feed")} · ${escapeHtml(f.lang || "en")} ${f.date ? "· " + escapeHtml(f.date) : ""}</div>
+          ${f.url ? `<a href="${escapeHtml(f.url)}" target="_blank" rel="noopener"><button type="button">Open</button></a>` : ""}
+        </div>
+      `).join("") : `<div class="meta">No synced feed items yet.</div>`;
+
+      const show = id => (tab === "all" || tab === id ? "block" : "none");
+      document.getElementById("quran-card").style.display = show("quran");
+      document.getElementById("library-card").style.display = show("library");
+      document.getElementById("articles-card").style.display = show("articles");
+      document.getElementById("videos-card").style.display = show("videos");
+      document.getElementById("sermons-card").style.display = show("sermons");
+      document.getElementById("ask-islam-card").style.display = show("ask-islam");
+      document.getElementById("feeds-card").style.display = show("feeds");
+      document.getElementById("bookmarks-card").style.display = show("bookmarks");
     }
 
     document.addEventListener("click", e => {
@@ -407,7 +639,7 @@
       if (!btn) return;
       if (btn.dataset.tab) {
         state.activeTab = btn.dataset.tab;
-        document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("primary", b.dataset.tab === state.activeTab));
+        document.querySelectorAll("nav.menu-bar button").forEach(b => b.classList.toggle("active-nav", b.dataset.tab === state.activeTab));
         renderAll();
       } else if (btn.dataset.surah) {
         openSurahInPage(Number(btn.dataset.surah));
@@ -420,20 +652,64 @@
         saveBookmark("pdf", btn.dataset.bmPdf, btn.dataset.bmPdf);
       } else if (btn.dataset.bmQuran) {
         saveBookmark("quran", `surah-${btn.dataset.bmQuran}`, btn.dataset.bmTitle);
+      } else if (btn.dataset.bmGeneric) {
+        saveBookmark(btn.dataset.bmGeneric, btn.dataset.bmKey, btn.dataset.bmTitle, btn.dataset.bmUrl || null);
       }
     });
 
     document.getElementById("viewer-close").addEventListener("click", closeViewer);
+    document.getElementById("viewer-copy-cite").addEventListener("click", () => copyCitation("text"));
+    document.getElementById("viewer-copy-bib").addEventListener("click", () => copyCitation("bibtex"));
     document.getElementById("viewer-open-tab").addEventListener("click", () => {
       if (state.viewerUrl) window.open(state.viewerUrl, "_blank", "noopener");
     });
     document.getElementById("viewer-download").addEventListener("click", () => {
       if (state.viewerDownloadUrl) window.open(state.viewerDownloadUrl, "_blank", "noopener");
     });
-    document.getElementById("global-search").addEventListener("input", renderAll);
+
+    for (const id of ["global-search", "facet-author", "facet-year", "facet-collection", "facet-lang", "sermon-year"]) {
+      document.getElementById(id).addEventListener("input", renderAll);
+      document.getElementById(id).addEventListener("change", renderAll);
+    }
+
+    document.getElementById("facet-reset").addEventListener("click", () => {
+      for (const id of ["facet-author", "facet-year", "facet-collection", "facet-lang", "sermon-year"]) {
+        document.getElementById(id).value = "";
+      }
+      document.getElementById("global-search").value = "";
+      renderAll();
+    });
+
+    document.getElementById("new-chat-btn").addEventListener("click", () => {
+      state.sessionId = "hud-" + Math.random().toString(36).slice(2, 10);
+      document.getElementById("chat-log").innerHTML = "";
+      loadSessions();
+    });
+
+    document.getElementById("session-select").addEventListener("change", async e => {
+      const sid = e.target.value;
+      if (!sid) return;
+      state.sessionId = sid;
+      const res = await fetch(`/ai/history?session_id=${encodeURIComponent(sid)}`);
+      const data = await res.json();
+      const log = document.getElementById("chat-log");
+      log.innerHTML = "";
+      for (const m of data.messages || []) appendMsg(m.role, m.content);
+    });
+
+    document.getElementById("sync-now-btn").addEventListener("click", async () => {
+      document.getElementById("sync-status").textContent = "Syncing...";
+      const res = await fetch("/sync/watch", { method: "POST" });
+      const data = await res.json();
+      document.getElementById("sync-status").textContent = data.last_error ? `Error: ${data.last_error}` : `Synced (+${data.last_new_items || 0})`;
+      const fRes = await fetch("/feeds");
+      state.feeds = (await fRes.json()).items || [];
+      renderAll();
+    });
 
     document.getElementById("ai-form").addEventListener("submit", async e => {
       e.preventDefault();
+      lockWebAlwaysOn();
       const input = document.getElementById("ai-input");
       const question = input.value.trim();
       if (!question) return;
@@ -448,22 +724,58 @@
           session_id: state.sessionId,
           filename: state.focusedPdf,
           compare_all: document.getElementById("compare-all").checked,
-          include_web: document.getElementById("include-web").checked,
+          include_web: ALWAYS_INCLUDE_WEB,
+          active_section: state.activeTab,
           lang: document.getElementById("lang-select").value,
         }),
       });
       const data = await res.json();
       appendMsg("assistant", data.answer || data.detail || "No answer returned.");
+      loadSessions();
     });
 
     (async function init() {
-      const [qRes, pRes] = await Promise.all([fetch("/quran/chapters"), fetch("/pdfs")]);
-      const qData = await qRes.json();
-      const pData = await pRes.json();
-      state.chapters = qData.chapters || [];
-      state.pdfs = pData.files || [];
+      lockWebAlwaysOn();
+      const [qRes, pRes, cRes, aRes, vRes, fRes, facetsRes, syncRes] = await Promise.all([
+        fetch("/quran/chapters").then(r => r.json()).catch(() => ({})),
+        fetch("/pdfs").then(r => r.json()).catch(() => ({})),
+        fetch("/catalog").then(r => r.json()).catch(() => ({})),
+        fetch("/articles.json").then(r => r.json()).catch(() => ({})),
+        fetch("/videos.json").then(r => r.json()).catch(() => ({})),
+        fetch("/feeds").then(r => r.json()).catch(() => ({})),
+        fetch("/catalog/facets").then(r => r.json()).catch(() => ({})),
+        fetch("/sync/status").then(r => r.json()).catch(() => ({})),
+      ]);
+
+      state.chapters = qRes.chapters || [];
+      state.pdfs = pRes.files || [];
+      state.articles = aRes.articles || [];
+      state.videos = vRes.videos || [];
+      state.sermons = cRes.sermons || [];
+      state.askIslam = cRes.ask_islam || [];
+      state.feeds = fRes.items || [];
+
+      const fillSelect = (id, vals) => {
+        const el = document.getElementById(id);
+        const first = el.options[0].outerHTML;
+        el.innerHTML = first + (vals || []).map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join("");
+      };
+      fillSelect("facet-author", facetsRes.authors);
+      fillSelect("facet-year", facetsRes.years);
+      fillSelect("facet-collection", facetsRes.collections);
+      fillSelect("facet-lang", facetsRes.languages);
+
+      const sermonYears = [...new Set(state.sermons.map(s => String(s.year || String(s.date || "").slice(0, 4) || "")).filter(Boolean))].sort().reverse();
+      fillSelect("sermon-year", sermonYears);
+
+      document.getElementById("sync-status").textContent = syncRes.last_error
+        ? `Sync warning: ${syncRes.last_error}`
+        : `Cached feeds: ${syncRes.cached_items || 0}`;
+
       renderAll();
       loadBookmarks();
+      loadProgress();
+      loadSessions();
     })();
   </script>
 </body>
