@@ -43,6 +43,12 @@
     .modal.open{display:flex}
     .modal-bar{background:#fff;border-radius:10px;padding:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
     iframe{flex:1;width:100%;border:0;border-radius:10px;background:#1e1e1e}
+    .ai-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}
+    .ai-toolbar select{flex:1;min-width:160px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff}
+    .ai-history-panel{display:none;max-height:220px;overflow-y:auto;border-bottom:1px solid var(--line);padding:10px 12px;background:#fafcfb;font-size:.85rem}
+    .history-item{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 10px;margin-bottom:8px;cursor:pointer}
+    .history-item:hover{border-color:var(--accent)}
+    .history-meta{font-size:.75rem;color:var(--muted);margin-bottom:4px}
   </style>
 </head>
 <body>
@@ -131,19 +137,23 @@
       </div>
       <button id="ai-close" type="button">✕</button>
     </div>
+
     <div style="padding:8px 12px;border-bottom:1px solid var(--line);font-size:.84rem">
       <label><input type="checkbox" id="compare-all" /> Compare across all PDFs</label>
     </div>
-    <div class="ai-toolbar" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0;">
-  <select id="ai-pdf-select" style="flex:1;min-width:180px;padding:6px;">
-    <option value="">Loading PDFs...</option>
-  </select>
-  <button type="button" id="ai-new-chat">New Chat</button>
-  <button type="button" id="ai-toggle-history">History</button>
-</div>
-<div id="ai-history-panel" style="display:none;max-height:180px;overflow:auto;border:1px solid #ddd;padding:8px;margin-bottom:8px;border-radius:6px;"></div>
+
+    <div class="ai-toolbar">
+      <select id="ai-pdf-select" aria-label="Select PDF">
+        <option value="">All PDFs</option>
+      </select>
+      <button type="button" id="ai-new-chat">New Chat</button>
+      <button type="button" id="ai-toggle-history">History</button>
+    </div>
+
+    <div id="ai-history-panel" class="ai-history-panel"></div>
 
     <div class="chat" id="chat"></div>
+
     <form id="ai-form" style="display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)">
       <input id="ai-input" type="text" placeholder="Ask about this section or PDF…" style="flex:1;padding:9px;border:1px solid var(--line);border-radius:8px" required />
       <button class="btn-primary" type="submit">Send</button>
@@ -164,262 +174,464 @@
   </div>
 
   <script>
-    const sid = localStorage.getItem("alislam_sid") || crypto.randomUUID();
-    localStorage.setItem("alislam_sid", sid);
+    (() => {
+      const SID_KEY = "alislam_sid";
+      let sid = localStorage.getItem(SID_KEY) || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
+      localStorage.setItem(SID_KEY, sid);
 
-    let files = [];
-    let articles = [];
-    let videos = [];
-    let sermons = [];
-    let activeTopic = "All";
-    let activeSection = "Home";
-    let focusedPdf = "";
-
-    const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({
-      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-    }[c]));
-
-    const safeUrl = u => {
-      const s = String(u || "").trim();
-      if (!s) return "";
-      if (s.startsWith("/")) return s;
-      try {
-        const parsed = new URL(s);
-        return (parsed.protocol === "https:" || parsed.protocol === "http:") ? s : "";
-      } catch {
-        return "";
-      }
-    };
-
-    const setFocus = f => {
-      focusedPdf = f || "";
-      document.getElementById("ai-sub").textContent = `Section: ${activeSection} · PDF: ${focusedPdf || "All"}`;
-    };
-
-    function openPdf(f) {
-      setFocus(f);
-      const enc = encodeURIComponent(f);
-      document.getElementById("reader-title").textContent = f;
-      document.getElementById("reader-frame").src = `/files/${enc}#view=FitH`;
-      document.getElementById("reader-view").href = `/files/${enc}`;
-      document.getElementById("reader-dl").href = `/files/${enc}?download=1`;
-      document.getElementById("reader-modal").classList.add("open");
-    }
-
-    async function fetchJsonSafe(urls, fallback) {
-      for (const url of urls) {
-        try {
-          const res = await fetch(url);
-          if (res.ok) return await res.json();
-        } catch {}
-      }
-      return fallback;
-    }
-
-    function matchesSearchAndTopic(text, topic) {
-      const term = document.getElementById("q").value.trim().toLowerCase();
-      const hay = String(text || "").toLowerCase();
-      const topicOk = activeTopic === "All" || !topic || String(topic).toLowerCase() === activeTopic.toLowerCase();
-      const termOk = !term || hay.includes(term);
-      return topicOk && termOk;
-    }
-
-    function renderQuran() {
-      const arabicFile = files.find(f => /quran.*arabic/i.test(f));
-      const englishFile = files.find(f => /quran.*english/i.test(f));
-      const items = [
-        {
-          title: "Holy Quran — Arabic Text",
-          subtitle: arabicFile || "Holy-Quran-Arabic.pdf",
-          file: arabicFile || "",
-          fallbackUrl: "https://www.alislam.org/quran/"
-        },
-        {
-          title: "Holy Quran — English Translation",
-          subtitle: englishFile || "Holy-Quran-English.pdf",
-          file: englishFile || "",
-          fallbackUrl: "https://www.alislam.org/quran/"
-        }
-      ].filter(x => matchesSearchAndTopic(`${x.title} ${x.subtitle}`, "Quran"));
-
-      document.getElementById("quran-grid").innerHTML = items.map(item => `
-        <article class="card">
-          <strong>${esc(item.title)}</strong>
-          <div class="meta">${esc(item.subtitle)}</div>
-          <div class="actions">
-            ${item.file
-              ? `<button class="btn-primary" onclick="openPdf('${esc(item.file)}')">Open Reader</button>
-                 <button onclick="setFocus('${esc(item.file)}');document.getElementById('ai-drawer').classList.add('open')">Ask AI</button>`
-              : `<a class="btn-primary" href="${esc(item.fallbackUrl)}" target="_blank" rel="noopener">Open on Al Islam</a>`
-            }
-          </div>
-        </article>
-      `).join("");
-    }
-
-    function renderArticles() {
-      const list = articles.filter(a => matchesSearchAndTopic(`${a.title} ${a.author} ${a.summary} ${a.topic}`, a.topic));
-      document.getElementById("articles-count").textContent = `${list.length} item(s)`;
-      document.getElementById("articles-grid").innerHTML = list.length
-        ? list.map(a => {
-            const href = safeUrl(a.url);
-            return `<article class="card">
-              <strong>${esc(a.title || "Untitled Article")}</strong>
-              <div class="meta">${esc([a.author, a.date].filter(Boolean).join(" · "))}</div>
-              <div class="meta">${esc(a.summary || "")}</div>
-              <div class="actions">
-                ${href ? `<a class="btn-primary" href="${esc(href)}" target="_blank" rel="noopener">Read Article</a>` : ""}
-              </div>
-            </article>`;
-          }).join("")
-        : `<div class="empty">No articles match yet. Add entries to articles.json.</div>`;
-    }
-
-    function renderVideos() {
-      const list = videos.filter(v => matchesSearchAndTopic(`${v.title} ${v.speaker} ${v.topic}`, v.topic));
-      document.getElementById("videos-count").textContent = `${list.length} item(s)`;
-      document.getElementById("videos-grid").innerHTML = list.length
-        ? list.map(v => {
-            const href = safeUrl(v.embed_url || v.url);
-            return `<article class="card">
-              <strong>${esc(v.title || "Untitled Video")}</strong>
-              <div class="meta">${esc([v.speaker, v.duration].filter(Boolean).join(" · "))}</div>
-              <div class="actions">
-                ${href ? `<a class="btn-primary" href="${esc(href)}" target="_blank" rel="noopener">Watch Video</a>` : ""}
-              </div>
-            </article>`;
-          }).join("")
-        : `<div class="empty">No videos match yet. Add entries to videos.json.</div>`;
-    }
-
-    function renderSermons() {
-      const list = sermons.filter(s => matchesSearchAndTopic(`${s.title} ${s.date} ${s.summary} ${s.topic}`, s.topic));
-      document.getElementById("sermons-count").textContent = `${list.length} item(s)`;
-      document.getElementById("sermons-grid").innerHTML = list.length
-        ? list.map(s => {
-            const href = safeUrl(s.url) || "https://www.alislam.org/friday-sermon/archives/";
-            return `<article class="card">
-              <strong>${esc(s.title || "Friday Sermon")}</strong>
-              <div class="meta">${esc(s.date || "")}</div>
-              <div class="meta">${esc(s.summary || "")}</div>
-              <div class="actions">
-                <a class="btn-primary" href="${esc(href)}" target="_blank" rel="noopener">View Sermon</a>
-              </div>
-            </article>`;
-          }).join("")
-        : `<div class="empty">No Friday sermons listed yet. Add a sermons array to catalog.json.</div>`;
-    }
-
-    function renderGrid() {
-      const term = document.getElementById("q").value.trim().toLowerCase();
-      const list = files.filter(f => !term || f.toLowerCase().includes(term));
-      document.getElementById("library-count").textContent = `${list.length} PDF(s)`;
-      document.getElementById("library").innerHTML = list.length
-        ? list.map(f => `<article class="card"><strong>${esc(f.replace(/\.pdf$/i,""))}</strong><div class="meta">${esc(f)}</div><div class="actions"><button class="btn-primary" onclick="openPdf('${esc(f)}')">View PDF</button><button onclick="setFocus('${esc(f)}');document.getElementById('ai-drawer').classList.add('open')">Ask AI</button></div></article>`).join("")
-        : `<div class="card"><strong>No PDFs in ./pdfs yet</strong><div class="meta">Drop PDFs into the pdfs folder, then click Audit SHA-256 or run /reindex.</div></div>`;
-      renderQuran();
-      renderArticles();
-      renderVideos();
-      renderSermons();
-    }
-
-    async function boot() {
-      const cat = await fetchJsonSafe(["/catalog", "/catalog.json"], {});
-      if (cat.featured) {
-        document.getElementById("hero-title").textContent = cat.featured.title || "Al Islam Digital Archive";
-        document.getElementById("hero-sub").textContent = cat.featured.subtitle || "Drop PDFs into ./pdfs and verify integrity anytime.";
-      }
-      sermons = Array.isArray(cat.sermons) ? cat.sermons : [];
-
-      const topics = Array.isArray(cat.topics) && cat.topics.length ? cat.topics : ["All", "Quran", "Articles", "Videos", "Friday Sermons"];
-      document.getElementById("topics").innerHTML = topics.map(t =>
-        `<button class="pill ${t===activeTopic?'active':''}" onclick="activeTopic='${esc(t)}';renderGrid();updateTopicPills()">${esc(t)}</button>`
-      ).join("");
-
-      const [h, p, artJson, vidJson] = await Promise.all([
-        fetchJsonSafe(["/health"], { pdf_count: 0, gemini_enabled: false }),
-        fetchJsonSafe(["/pdfs"], { files: [] }),
-        fetchJsonSafe(["/articles.json", "/api/articles"], { articles: [] }),
-        fetchJsonSafe(["/videos.json", "/api/videos"], { videos: [] })
-      ]);
-
-      document.getElementById("status-pill").textContent = `PDFs: ${h.pdf_count ?? 0} · AI: ${h.gemini_enabled ? "Gemini" : "Local"}`;
-      files = Array.isArray(p.files) ? p.files : [];
-      articles = Array.isArray(artJson.articles) ? artJson.articles : (Array.isArray(artJson) ? artJson : []);
-      videos = Array.isArray(vidJson.videos) ? vidJson.videos : (Array.isArray(vidJson) ? vidJson : []);
-
-      renderGrid();
-      setFocus(focusedPdf);
-    }
-
-    function updateTopicPills() {
-      document.querySelectorAll("#topics .pill").forEach(btn => {
-        btn.classList.toggle("active", btn.textContent === activeTopic);
-      });
-    }
-
-    document.getElementById("menu-btn").onclick = () => document.getElementById("nav-drawer").classList.toggle("open");
-    document.querySelectorAll("#nav-drawer a[data-sec]").forEach(a => {
-      a.onclick = () => {
-        activeSection = a.dataset.sec;
-        document.querySelectorAll("#nav-drawer a[data-sec]").forEach(x => x.classList.toggle("active", x === a));
-        document.getElementById("nav-drawer").classList.remove("open");
-        setFocus(focusedPdf);
+      const state = {
+        files: [],
+        articles: [],
+        videos: [],
+        sermons: [],
+        activeTopic: "All",
+        activeSection: "Home",
+        focusedPdf: "",
+        historyOpen: false,
+        busy: false
       };
-    });
-    document.getElementById("q").oninput = renderGrid;
-    document.getElementById("fab-ai").onclick = () => document.getElementById("ai-drawer").classList.add("open");
-    document.getElementById("ai-close").onclick = () => document.getElementById("ai-drawer").classList.remove("open");
-    document.getElementById("reader-close").onclick = () => {
-      document.getElementById("reader-modal").classList.remove("open");
-      document.getElementById("reader-frame").src = "about:blank";
-    };
-    document.getElementById("reader-ask").onclick = () => {
-      document.getElementById("reader-modal").classList.remove("open");
-      document.getElementById("ai-drawer").classList.add("open");
-    };
 
-    document.getElementById("audit-btn").onclick = async () => {
-      const key = prompt("Enter ISLAMICAI_API_KEY (leave blank if unset):") || "";
-      const r = await fetch("/audit", { headers: key ? { "X-API-Key": key } : {} });
-      alert(r.ok ? JSON.stringify(await r.json(), null, 2) : `Audit failed: ${r.status}`);
-    };
+      const el = {
+        statusPill: document.getElementById("status-pill"),
+        menuBtn: document.getElementById("menu-btn"),
+        navDrawer: document.getElementById("nav-drawer"),
+        q: document.getElementById("q"),
+        googleBtn: document.getElementById("google-search-btn"),
+        googleBox: document.getElementById("google-box"),
+        heroTitle: document.getElementById("hero-title"),
+        heroSub: document.getElementById("hero-sub"),
+        topics: document.getElementById("topics"),
+        quranGrid: document.getElementById("quran-grid"),
+        articlesGrid: document.getElementById("articles-grid"),
+        articlesCount: document.getElementById("articles-count"),
+        videosGrid: document.getElementById("videos-grid"),
+        videosCount: document.getElementById("videos-count"),
+        sermonsGrid: document.getElementById("sermons-grid"),
+        sermonsCount: document.getElementById("sermons-count"),
+        library: document.getElementById("library"),
+        libraryCount: document.getElementById("library-count"),
+        fabAi: document.getElementById("fab-ai"),
+        drawer: document.getElementById("ai-drawer"),
+        aiClose: document.getElementById("ai-close"),
+        aiSub: document.getElementById("ai-sub"),
+        compareAll: document.getElementById("compare-all"),
+        pdfSelect: document.getElementById("ai-pdf-select"),
+        newChatBtn: document.getElementById("ai-new-chat"),
+        toggleHistoryBtn: document.getElementById("ai-toggle-history"),
+        historyPanel: document.getElementById("ai-history-panel"),
+        chat: document.getElementById("chat"),
+        aiForm: document.getElementById("ai-form"),
+        aiInput: document.getElementById("ai-input"),
+        readerModal: document.getElementById("reader-modal"),
+        readerTitle: document.getElementById("reader-title"),
+        readerFrame: document.getElementById("reader-frame"),
+        readerView: document.getElementById("reader-view"),
+        readerDl: document.getElementById("reader-dl"),
+        readerAsk: document.getElementById("reader-ask"),
+        readerClose: document.getElementById("reader-close"),
+        auditBtn: document.getElementById("audit-btn")
+      };
 
-    document.getElementById("google-search-btn").onclick = async () => {
-      const q = document.getElementById("q").value.trim();
-      if (!q) return;
-      const r = await fetch(`/search/google?q=${encodeURIComponent(q)}`);
-      const d = await r.json();
-      document.getElementById("google-box").innerHTML = d.enabled
-        ? `<h3>Google Results</h3>` + d.results.map(x => `<div class="card" style="margin-bottom:8px"><a href="${esc(safeUrl(x.link) || "#")}" target="_blank" rel="noopener"><strong>${esc(x.title)}</strong></a><div class="meta">${esc(x.snippet)}</div></div>`).join("")
-        : `<div class="meta">Google Custom Search not configured (set GOOGLE_CSE_KEY and GOOGLE_CSE_CX on Render).</div>`;
-    };
+      const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
 
-    document.getElementById("ai-form").onsubmit = async e => {
-      e.preventDefault();
-      const inp = document.getElementById("ai-input");
-      const question = inp.value.trim();
-      if (!question) return;
-      inp.value = "";
-      const chat = document.getElementById("chat");
-      chat.innerHTML += `<div class="msg user">${esc(question)}</div>`;
-      const r = await fetch("/ai/ask", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          question,
-          session_id: sid,
-          filename: focusedPdf || null,
-          compare_all: document.getElementById("compare-all").checked,
-          active_section: activeSection
-        })
+      const safeUrl = u => {
+        const s = String(u || "").trim();
+        if (!s) return "";
+        if (s.startsWith("/")) return s;
+        try {
+          const parsed = new URL(s);
+          return (parsed.protocol === "https:" || parsed.protocol === "http:") ? s : "";
+        } catch {
+          return "";
+        }
+      };
+
+      async function fetchJsonSafe(urls, fallback) {
+        for (const url of urls) {
+          try {
+            const res = await fetch(url, { cache: "no-store" });
+            if (res.ok) return await res.json();
+          } catch {}
+        }
+        return fallback;
+      }
+
+      function syncPdfSelect() {
+        const options = [
+          `<option value="">All PDFs (Scoped by selection)</option>`,
+          ...state.files.map(f => `<option value="${esc(f)}">${esc(f)}</option>`)
+        ];
+        el.pdfSelect.innerHTML = options.join("");
+        if (state.focusedPdf && state.files.includes(state.focusedPdf)) {
+          el.pdfSelect.value = state.focusedPdf;
+        } else {
+          el.pdfSelect.value = "";
+        }
+      }
+
+      function updateContextLabel() {
+        const scope = el.compareAll.checked
+          ? "Compare All PDFs"
+          : (state.focusedPdf || "All PDFs");
+        el.aiSub.textContent = `Section: ${state.activeSection} · PDF: ${scope}`;
+      }
+
+      function setFocus(filename, syncDropdown = true) {
+        state.focusedPdf = filename || "";
+        if (syncDropdown) syncPdfSelect();
+        updateContextLabel();
+      }
+
+      function appendMessage(role, text) {
+        const div = document.createElement("div");
+        div.className = `msg ${role === "user" ? "user" : "bot"}`;
+        div.textContent = text;
+        el.chat.appendChild(div);
+        el.chat.scrollTop = el.chat.scrollHeight;
+      }
+
+      function openPdf(filename) {
+        setFocus(filename);
+        const enc = encodeURIComponent(filename);
+        el.readerTitle.textContent = filename;
+        el.readerFrame.src = `/files/${enc}#view=FitH`;
+        el.readerView.href = `/files/${enc}`;
+        el.readerDl.href = `/files/${enc}?download=1`;
+        el.readerModal.classList.add("open");
+      }
+
+      function openDrawer(filename) {
+        if (typeof filename === "string") setFocus(filename);
+        el.drawer.classList.add("open");
+        if (state.historyOpen) loadHistory();
+      }
+
+      function matchesSearchAndTopic(text, topic) {
+        const term = el.q.value.trim().toLowerCase();
+        const hay = String(text || "").toLowerCase();
+        const topicOk = state.activeTopic === "All" || !topic || String(topic).toLowerCase() === state.activeTopic.toLowerCase();
+        const termOk = !term || hay.includes(term);
+        return topicOk && termOk;
+      }
+
+      function renderQuran() {
+        const arabicFile = state.files.find(f => /quran.*arabic/i.test(f));
+        const englishFile = state.files.find(f => /quran.*english/i.test(f));
+        const items = [
+          {
+            title: "Holy Quran — Arabic Text",
+            subtitle: arabicFile || "Holy-Quran-Arabic.pdf",
+            file: arabicFile || "",
+            fallbackUrl: "https://www.alislam.org/quran/"
+          },
+          {
+            title: "Holy Quran — English Translation",
+            subtitle: englishFile || "Holy-Quran-English.pdf",
+            file: englishFile || "",
+            fallbackUrl: "https://www.alislam.org/quran/"
+          }
+        ].filter(x => matchesSearchAndTopic(`${x.title} ${x.subtitle}`, "Quran"));
+
+        el.quranGrid.innerHTML = items.map(item => `
+          <article class="card">
+            <strong>${esc(item.title)}</strong>
+            <div class="meta">${esc(item.subtitle)}</div>
+            <div class="actions">
+              ${item.file
+                ? `<button class="btn-primary" type="button" data-open-pdf="${esc(item.file)}">Open Reader</button>
+                   <button type="button" data-ask-pdf="${esc(item.file)}">Ask AI</button>`
+                : `<a class="btn-primary" href="${esc(item.fallbackUrl)}" target="_blank" rel="noopener">Open on Al Islam</a>`
+              }
+            </div>
+          </article>
+        `).join("");
+      }
+
+      function renderArticles() {
+        const list = state.articles.filter(a => matchesSearchAndTopic(`${a.title} ${a.author} ${a.summary} ${a.topic}`, a.topic));
+        el.articlesCount.textContent = `${list.length} item(s)`;
+        el.articlesGrid.innerHTML = list.length
+          ? list.map(a => {
+              const href = safeUrl(a.url);
+              return `<article class="card">
+                <strong>${esc(a.title || "Untitled Article")}</strong>
+                <div class="meta">${esc([a.author, a.date].filter(Boolean).join(" · "))}</div>
+                <div class="meta">${esc(a.summary || "")}</div>
+                <div class="actions">
+                  ${href ? `<a class="btn-primary" href="${esc(href)}" target="_blank" rel="noopener">Read Article</a>` : ""}
+                </div>
+              </article>`;
+            }).join("")
+          : `<div class="empty">No articles match yet. Add entries to articles.json.</div>`;
+      }
+
+      function renderVideos() {
+        const list = state.videos.filter(v => matchesSearchAndTopic(`${v.title} ${v.speaker} ${v.topic}`, v.topic));
+        el.videosCount.textContent = `${list.length} item(s)`;
+        el.videosGrid.innerHTML = list.length
+          ? list.map(v => {
+              const href = safeUrl(v.embed_url || v.url);
+              return `<article class="card">
+                <strong>${esc(v.title || "Untitled Video")}</strong>
+                <div class="meta">${esc([v.speaker, v.duration].filter(Boolean).join(" · "))}</div>
+                <div class="actions">
+                  ${href ? `<a class="btn-primary" href="${esc(href)}" target="_blank" rel="noopener">Watch Video</a>` : ""}
+                </div>
+              </article>`;
+            }).join("")
+          : `<div class="empty">No videos match yet. Add entries to videos.json.</div>`;
+      }
+
+      function renderSermons() {
+        const list = state.sermons.filter(s => matchesSearchAndTopic(`${s.title} ${s.date} ${s.summary} ${s.topic}`, s.topic));
+        el.sermonsCount.textContent = `${list.length} item(s)`;
+        el.sermonsGrid.innerHTML = list.length
+          ? list.map(s => {
+              const href = safeUrl(s.url) || "https://www.alislam.org/friday-sermon/archives/";
+              return `<article class="card">
+                <strong>${esc(s.title || "Friday Sermon")}</strong>
+                <div class="meta">${esc(s.date || "")}</div>
+                <div class="meta">${esc(s.summary || "")}</div>
+                <div class="actions">
+                  <a class="btn-primary" href="${esc(href)}" target="_blank" rel="noopener">View Sermon</a>
+                </div>
+              </article>`;
+            }).join("")
+          : `<div class="empty">No Friday sermons listed yet. Add a sermons array to catalog.json.</div>`;
+      }
+
+      function renderGrid() {
+        const term = el.q.value.trim().toLowerCase();
+        const list = state.files.filter(f => !term || f.toLowerCase().includes(term));
+        el.libraryCount.textContent = `${list.length} PDF(s)`;
+        el.library.innerHTML = list.length
+          ? list.map(f => `
+              <article class="card">
+                <strong>${esc(f.replace(/\.pdf$/i, ""))}</strong>
+                <div class="meta">${esc(f)}</div>
+                <div class="actions">
+                  <button class="btn-primary" type="button" data-open-pdf="${esc(f)}">View PDF</button>
+                  <button type="button" data-ask-pdf="${esc(f)}">Ask AI</button>
+                </div>
+              </article>
+            `).join("")
+          : `<div class="card"><strong>No PDFs in ./pdfs yet</strong><div class="meta">Drop PDFs into the pdfs folder, then click Audit SHA-256 or run /reindex.</div></div>`;
+        renderQuran();
+        renderArticles();
+        renderVideos();
+        renderSermons();
+      }
+
+      function updateTopicPills() {
+        el.topics.querySelectorAll(".pill").forEach(btn => {
+          btn.classList.toggle("active", btn.dataset.topic === state.activeTopic);
+        });
+      }
+
+      async function loadHistory() {
+        el.historyPanel.innerHTML = `<div class="meta">Loading history…</div>`;
+        try {
+          const [sessionRes, listRes] = await Promise.all([
+            fetch(`/ai/history?session_id=${encodeURIComponent(sid)}`, { cache: "no-store" }),
+            fetch(`/ai/sessions`, { cache: "no-store" }).catch(() => null)
+          ]);
+
+          let sessionsHtml = "";
+          if (listRes && listRes.ok) {
+            const listData = await listRes.json();
+            const sessions = Array.isArray(listData.sessions) ? listData.sessions : [];
+            if (sessions.length) {
+              sessionsHtml = `
+                <div style="margin-bottom:8px">
+                  <div class="history-meta"><strong>Saved Chats</strong></div>
+                  ${sessions.map(s => `
+                    <div class="history-item" data-session-id="${esc(s.session_id || s.id || "")}">
+                      <div class="history-meta">${esc(s.filename || "All PDFs")} · ${esc(s.updated_at || "")}</div>
+                      <div>${esc(s.preview || s.session_id || "Chat session")}</div>
+                    </div>
+                  `).join("")}
+                </div>
+              `;
+            }
+          }
+
+          let msgsHtml = "";
+          if (sessionRes.ok) {
+            const data = await sessionRes.json();
+            const msgs = Array.isArray(data.messages) ? data.messages : [];
+            msgsHtml = msgs.length
+              ? msgs.map(m => `<div style="margin-bottom:6px"><strong>${esc(m.role)}:</strong> ${esc(m.content)}</div>`).join("")
+              : `<div class="meta">No messages in current session yet.</div>`;
+          } else {
+            msgsHtml = `<div class="meta">History endpoint unavailable (${sessionRes.status}).</div>`;
+          }
+
+          el.historyPanel.innerHTML = sessionsHtml + msgsHtml;
+        } catch {
+          el.historyPanel.innerHTML = `<div class="meta">Could not load chat history.</div>`;
+        }
+      }
+
+      async function startNewChat(nextPdf = state.focusedPdf) {
+        sid = crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
+        localStorage.setItem(SID_KEY, sid);
+        el.chat.innerHTML = "";
+        setFocus(nextPdf);
+        appendMessage("bot", `New chat started${state.focusedPdf ? ` for ${state.focusedPdf}` : ""}.`);
+        if (state.historyOpen) await loadHistory();
+      }
+
+      async function boot() {
+        const cat = await fetchJsonSafe(["/catalog", "/catalog.json"], {});
+        if (cat.featured) {
+          el.heroTitle.textContent = cat.featured.title || "Al Islam Digital Archive";
+          el.heroSub.textContent = cat.featured.subtitle || "Drop PDFs into ./pdfs and verify integrity anytime.";
+        }
+        state.sermons = Array.isArray(cat.sermons) ? cat.sermons : [];
+
+        const topics = Array.isArray(cat.topics) && cat.topics.length
+          ? cat.topics
+          : ["All", "Quran", "Articles", "Videos", "Friday Sermons"];
+        el.topics.innerHTML = topics.map(t =>
+          `<button type="button" class="pill ${t === state.activeTopic ? "active" : ""}" data-topic="${esc(t)}">${esc(t)}</button>`
+        ).join("");
+
+        const [h, p, artJson, vidJson] = await Promise.all([
+          fetchJsonSafe(["/health"], { pdf_count: 0, gemini_enabled: false }),
+          fetchJsonSafe(["/pdfs"], { files: [] }),
+          fetchJsonSafe(["/articles.json", "/api/articles"], { articles: [] }),
+          fetchJsonSafe(["/videos.json", "/api/videos"], { videos: [] })
+        ]);
+
+        el.statusPill.textContent = `PDFs: ${h.pdf_count ?? 0} · AI: ${h.gemini_enabled ? "Gemini" : "Local"}`;
+        state.files = Array.isArray(p.files) ? p.files : [];
+        state.articles = Array.isArray(artJson.articles) ? artJson.articles : (Array.isArray(artJson) ? artJson : []);
+        state.videos = Array.isArray(vidJson.videos) ? vidJson.videos : (Array.isArray(vidJson) ? vidJson : []);
+
+        syncPdfSelect();
+        renderGrid();
+        updateContextLabel();
+      }
+
+      // Event delegation for card buttons
+      document.addEventListener("click", e => {
+        const openBtn = e.target.closest("[data-open-pdf]");
+        if (openBtn) return openPdf(openBtn.dataset.openPdf);
+
+        const askBtn = e.target.closest("[data-ask-pdf]");
+        if (askBtn) return openDrawer(askBtn.dataset.askPdf);
+
+        const topicBtn = e.target.closest("#topics .pill");
+        if (topicBtn) {
+          state.activeTopic = topicBtn.dataset.topic;
+          updateTopicPills();
+          renderGrid();
+        }
+
+        const sessionItem = e.target.closest(".history-item[data-session-id]");
+        if (sessionItem) {
+          sid = sessionItem.dataset.sessionId;
+          localStorage.setItem(SID_KEY, sid);
+          el.chat.innerHTML = "";
+          loadHistory();
+        }
       });
-      const d = await r.json();
-      chat.innerHTML += `<div class="msg bot">${esc(d.answer || "Error")}</div>`;
-      chat.scrollTop = chat.scrollHeight;
-    };
 
-    boot();
+      el.menuBtn.onclick = () => el.navDrawer.classList.toggle("open");
+      el.navDrawer.querySelectorAll("a[data-sec]").forEach(a => {
+        a.onclick = () => {
+          state.activeSection = a.dataset.sec;
+          el.navDrawer.querySelectorAll("a[data-sec]").forEach(x => x.classList.toggle("active", x === a));
+          el.navDrawer.classList.remove("open");
+          updateContextLabel();
+        };
+      });
+
+      el.q.oninput = renderGrid;
+      el.fabAi.onclick = () => openDrawer();
+      el.aiClose.onclick = () => el.drawer.classList.remove("open");
+
+      el.compareAll.onchange = updateContextLabel;
+      el.pdfSelect.onchange = () => {
+        const selected = el.pdfSelect.value;
+        if (selected) el.compareAll.checked = false;
+        startNewChat(selected);
+      };
+
+      el.newChatBtn.onclick = () => startNewChat(state.focusedPdf);
+
+      el.toggleHistoryBtn.onclick = async () => {
+        state.historyOpen = !state.historyOpen;
+        el.historyPanel.style.display = state.historyOpen ? "block" : "none";
+        if (state.historyOpen) await loadHistory();
+      };
+
+      el.readerClose.onclick = () => {
+        el.readerModal.classList.remove("open");
+        el.readerFrame.src = "about:blank";
+      };
+
+      el.readerAsk.onclick = () => {
+        el.readerModal.classList.remove("open");
+        openDrawer(state.focusedPdf);
+      };
+
+      el.auditBtn.onclick = async () => {
+        const key = prompt("Enter ISLAMICAI_API_KEY (leave blank if unset):") || "";
+        const r = await fetch("/audit", { headers: key ? { "X-API-Key": key } : {} });
+        alert(r.ok ? JSON.stringify(await r.json(), null, 2) : `Audit failed: ${r.status}`);
+      };
+
+      el.googleBtn.onclick = async () => {
+        const query = el.q.value.trim();
+        if (!query) return;
+        const r = await fetch(`/search/google?q=${encodeURIComponent(query)}`);
+        const d = await r.json();
+        el.googleBox.innerHTML = d.enabled
+          ? `<h3>Google Results</h3>` + d.results.map(x => `<div class="card" style="margin-bottom:8px"><a href="${esc(safeUrl(x.link) || "#")}" target="_blank" rel="noopener"><strong>${esc(x.title)}</strong></a><div class="meta">${esc(x.snippet)}</div></div>`).join("")
+          : `<div class="meta">Google Custom Search not configured (set GOOGLE_CSE_KEY and GOOGLE_CSE_CX on Render).</div>`;
+      };
+
+      el.aiForm.onsubmit = async e => {
+        e.preventDefault();
+        if (state.busy) return;
+        const question = el.aiInput.value.trim();
+        if (!question) return;
+
+        el.aiInput.value = "";
+        state.busy = true;
+        appendMessage("user", question);
+
+        const compareAll = el.compareAll.checked;
+        const filename = compareAll ? null : (state.focusedPdf || el.pdfSelect.value || null);
+
+        try {
+          const r = await fetch("/ai/ask", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              question,
+              session_id: sid,
+              filename,
+              strict_filename: !compareAll && Boolean(filename),
+              compare_all: compareAll,
+              active_section: state.activeSection
+            })
+          });
+          const d = await r.json();
+          appendMessage("bot", d.answer || d.detail || "Error");
+          if (state.historyOpen) await loadHistory();
+        } catch {
+          appendMessage("bot", "Network error while asking AI.");
+        } finally {
+          state.busy = false;
+        }
+      };
+
+      boot();
+    })();
   </script>
 </body>
 </html>
