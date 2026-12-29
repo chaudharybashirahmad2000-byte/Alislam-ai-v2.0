@@ -216,13 +216,17 @@ def ai_history(session_id: str):
     conn.row_factory = sqlite3.Row
     try:
         cur = conn.execute(
-            "SELECT role, content, created_at FROM messages WHERE session_id = ? ORDER BY id ASC",
+            "SELECT role, content FROM messages WHERE session_id = ? ORDER BY rowid ASC",
             (session_id,),
         )
-        rows = [dict(r) for r in cur.fetchall()]
+        rows = [{"role": r["role"], "content": r["content"]} for r in cur.fetchall()]
+        return {"session_id": session_id, "messages": rows}
+    except sqlite3.OperationalError as e:
+        raise HTTPException(status_code=500, detail=f"SQLite error: {e}")
     finally:
         conn.close()
-    return {"session_id": session_id, "messages": rows}
+
+
 
 
 class AskRequest(BaseModel):
