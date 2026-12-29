@@ -31,12 +31,28 @@ REQUIRE_WRITE_KEY = os.environ.get("REQUIRE_WRITE_KEY", "0").strip() == "1"
 TRUST_PROXY_HEADERS = os.environ.get("TRUST_PROXY_HEADERS", "0").strip() == "1"
 ENABLE_HSTS = os.environ.get("ENABLE_HSTS", "1").strip() == "1"
 ENABLE_OCR = os.environ.get("ENABLE_OCR", "0").strip() == "1"
+ATTACH_PDF_TO_GEMINI = os.environ.get("ATTACH_PDF_TO_GEMINI", "1").strip() == "1"
+GEMINI_FILE_TTL_SEC = 47 * 3600
 
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 GEMINI_MODEL = (
     re.sub(r"[^A-Za-z0-9._-]", "", os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip())
     or "gemini-2.5-flash"
 )
+GEMINI_FALLBACK_MODELS = [
+    m
+    for m in [
+        GEMINI_MODEL,
+        *[
+            re.sub(r"[^A-Za-z0-9._-]", "", x.strip())
+            for x in os.environ.get(
+                "GEMINI_FALLBACK_MODELS",
+                "gemini-2.5-flash,gemini-2.5-pro",
+            ).split(",")
+        ],
+    ]
+    if m
+]
 GOOGLE_CSE_KEY = os.environ.get("GOOGLE_CSE_KEY", "").strip()
 GOOGLE_CSE_CX = os.environ.get("GOOGLE_CSE_CX", "").strip()
 ALLOWED_ORIGINS = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()]
@@ -62,6 +78,123 @@ _SYNC_STATE = {
     "last_new_items": 0,
     "last_error": "",
 }
+
+QURAN_CHAPTERS_114 = [
+    (1, "Al-Fatihah", "الفاتحة", 7, "Meccan"),
+    (2, "Al-Baqarah", "البقرة", 286, "Medinan"),
+    (3, "Ali 'Imran", "آل عمران", 200, "Medinan"),
+    (4, "An-Nisa", "النساء", 176, "Medinan"),
+    (5, "Al-Ma'idah", "المائدة", 120, "Medinan"),
+    (6, "Al-An'am", "الأنعام", 165, "Meccan"),
+    (7, "Al-A'raf", "الأعراف", 206, "Meccan"),
+    (8, "Al-Anfal", "الأنفال", 75, "Medinan"),
+    (9, "At-Tawbah", "التوبة", 129, "Medinan"),
+    (10, "Yunus", "يونس", 109, "Meccan"),
+    (11, "Hud", "هود", 123, "Meccan"),
+    (12, "Yusuf", "يوسف", 111, "Meccan"),
+    (13, "Ar-Ra'd", "الرعد", 43, "Medinan"),
+    (14, "Ibrahim", "إبراهيم", 52, "Meccan"),
+    (15, "Al-Hijr", "الحجر", 99, "Meccan"),
+    (16, "An-Nahl", "النحل", 128, "Meccan"),
+    (17, "Al-Isra", "الإسراء", 111, "Meccan"),
+    (18, "Al-Kahf", "الكهف", 110, "Meccan"),
+    (19, "Maryam", "مريم", 98, "Meccan"),
+    (20, "Ta-Ha", "طه", 135, "Meccan"),
+    (21, "Al-Anbiya", "الأنبياء", 112, "Meccan"),
+    (22, "Al-Hajj", "الحج", 78, "Medinan"),
+    (23, "Al-Mu'minun", "المؤمنون", 118, "Meccan"),
+    (24, "An-Nur", "النور", 64, "Medinan"),
+    (25, "Al-Furqan", "الفرقان", 77, "Meccan"),
+    (26, "Ash-Shu'ara", "الشعراء", 227, "Meccan"),
+    (27, "An-Naml", "النمل", 93, "Meccan"),
+    (28, "Al-Qasas", "القصص", 88, "Meccan"),
+    (29, "Al-'Ankabut", "العنكبوت", 69, "Meccan"),
+    (30, "Ar-Rum", "الروم", 60, "Meccan"),
+    (31, "Luqman", "لقمان", 34, "Meccan"),
+    (32, "As-Sajdah", "السجدة", 30, "Meccan"),
+    (33, "Al-Ahzab", "الأحزاب", 73, "Medinan"),
+    (34, "Saba", "سبأ", 54, "Meccan"),
+    (35, "Fatir", "فاطر", 45, "Meccan"),
+    (36, "Ya-Sin", "يس", 83, "Meccan"),
+    (37, "As-Saffat", "الصافات", 182, "Meccan"),
+    (38, "Sad", "ص", 88, "Meccan"),
+    (39, "Az-Zumar", "الزمر", 75, "Meccan"),
+    (40, "Ghafir", "غافر", 85, "Meccan"),
+    (41, "Fussilat", "فصلت", 54, "Meccan"),
+    (42, "Ash-Shuraa", "الشورى", 53, "Meccan"),
+    (43, "Az-Zukhruf", "الزخرف", 89, "Meccan"),
+    (44, "Ad-Dukhan", "الدخان", 59, "Meccan"),
+    (45, "Al-Jathiyah", "الجاثية", 37, "Meccan"),
+    (46, "Al-Ahqaf", "الأحقاف", 35, "Meccan"),
+    (47, "Muhammad", "محمد", 38, "Medinan"),
+    (48, "Al-Fath", "الفتح", 29, "Medinan"),
+    (49, "Al-Hujurat", "الحجرات", 18, "Medinan"),
+    (50, "Qaf", "ق", 45, "Meccan"),
+    (51, "Adh-Dhariyat", "الذاريات", 60, "Meccan"),
+    (52, "At-Tur", "الطور", 49, "Meccan"),
+    (53, "An-Najm", "النجم", 62, "Meccan"),
+    (54, "Al-Qamar", "القمر", 55, "Meccan"),
+    (55, "Ar-Rahman", "الرحمن", 78, "Medinan"),
+    (56, "Al-Waqi'ah", "الواقعة", 96, "Meccan"),
+    (57, "Al-Hadid", "الحديد", 29, "Medinan"),
+    (58, "Al-Mujadila", "المجادلة", 22, "Medinan"),
+    (59, "Al-Hashr", "الحشر", 24, "Medinan"),
+    (60, "Al-Mumtahanah", "الممتحنة", 13, "Medinan"),
+    (61, "As-Saff", "الصف", 14, "Medinan"),
+    (62, "Al-Jumu'ah", "الجمعة", 11, "Medinan"),
+    (63, "Al-Munafiqun", "المنافقون", 11, "Medinan"),
+    (64, "At-Taghabun", "التغابن", 18, "Medinan"),
+    (65, "At-Talaq", "الطلاق", 12, "Medinan"),
+    (66, "At-Tahrim", "التحريم", 12, "Medinan"),
+    (67, "Al-Mulk", "الملك", 30, "Meccan"),
+    (68, "Al-Qalam", "القلم", 52, "Meccan"),
+    (69, "Al-Haqqah", "الحاقة", 52, "Meccan"),
+    (70, "Al-Ma'arij", "المعارج", 44, "Meccan"),
+    (71, "Nuh", "نوح", 28, "Meccan"),
+    (72, "Al-Jinn", "الجن", 28, "Meccan"),
+    (73, "Al-Muzzammil", "المزمل", 20, "Meccan"),
+    (74, "Al-Muddaththir", "المدثر", 56, "Meccan"),
+    (75, "Al-Qiyamah", "القيامة", 40, "Meccan"),
+    (76, "Al-Insan", "الإنسان", 31, "Medinan"),
+    (77, "Al-Mursalat", "المرسلات", 50, "Meccan"),
+    (78, "An-Naba", "النبأ", 40, "Meccan"),
+    (79, "An-Nazi'at", "النازعات", 46, "Meccan"),
+    (80, "'Abasa", "عبس", 42, "Meccan"),
+    (81, "At-Takwir", "التكوير", 29, "Meccan"),
+    (82, "Al-Infitar", "الإنفطار", 19, "Meccan"),
+    (83, "Al-Mutaffifin", "المطففين", 36, "Meccan"),
+    (84, "Al-Inshiqaq", "الانشقاق", 25, "Meccan"),
+    (85, "Al-Buruj", "البروج", 22, "Meccan"),
+    (86, "At-Tariq", "الطارق", 17, "Meccan"),
+    (87, "Al-A'la", "الأعلى", 19, "Meccan"),
+    (88, "Al-Ghashiyah", "الغاشية", 26, "Meccan"),
+    (89, "Al-Fajr", "الفجر", 30, "Meccan"),
+    (90, "Al-Balad", "البلد", 20, "Meccan"),
+    (91, "Ash-Shams", "الشمس", 15, "Meccan"),
+    (92, "Al-Layl", "الليل", 21, "Meccan"),
+    (93, "Ad-Duhaa", "الضحى", 11, "Meccan"),
+    (94, "Ash-Sharh", "الشرح", 8, "Meccan"),
+    (95, "At-Tin", "التين", 8, "Meccan"),
+    (96, "Al-'Alaq", "العلق", 19, "Meccan"),
+    (97, "Al-Qadr", "القدر", 5, "Meccan"),
+    (98, "Al-Bayyinah", "البينة", 8, "Medinan"),
+    (99, "Az-Zalzalah", "الزلزلة", 8, "Medinan"),
+    (100, "Al-'Adiyat", "العاديات", 11, "Meccan"),
+    (101, "Al-Qari'ah", "القارعة", 11, "Meccan"),
+    (102, "At-Takathur", "التكاثر", 8, "Meccan"),
+    (103, "Al-Asr", "العصر", 3, "Meccan"),
+    (104, "Al-Humazah", "الهمزة", 9, "Meccan"),
+    (105, "Al-Fil", "الفيل", 5, "Meccan"),
+    (106, "Quraysh", "قريش", 4, "Meccan"),
+    (107, "Al-Ma'un", "الماعون", 7, "Meccan"),
+    (108, "Al-Kawthar", "الكوثر", 3, "Meccan"),
+    (109, "Al-Kafirun", "الكافرون", 6, "Meccan"),
+    (110, "An-Nasr", "النصر", 3, "Medinan"),
+    (111, "Al-Masad", "المسد", 5, "Meccan"),
+    (112, "Al-Ikhlas", "الإخلاص", 4, "Meccan"),
+    (113, "Al-Falaq", "الفلق", 5, "Meccan"),
+    (114, "An-Nas", "الناس", 6, "Meccan"),
+]
 
 app = FastAPI(title="Al Islam Archive HUD", docs_url=None, redoc_url=None)
 
@@ -209,6 +342,18 @@ def init_db():
                 audio_url TEXT,
                 lang TEXT DEFAULT 'en',
                 synced_ts REAL NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS gemini_file_uploads (
+                sha256 TEXT PRIMARY KEY,
+                filename TEXT NOT NULL,
+                file_name TEXT NOT NULL,
+                file_uri TEXT NOT NULL,
+                mime_type TEXT NOT NULL,
+                uploaded_ts REAL NOT NULL
             )
             """
         )
@@ -491,6 +636,121 @@ async def run_google_cse(q: str, scope: Literal["site", "all", "outside"] = "all
     return {"enabled": True, "scope": scope, "query": query, "results": items}
 
 
+async def _ensure_gemini_file_uri(pdf_path: Path, sha256: str) -> Optional[dict]:
+    if not (GEMINI_API_KEY and ATTACH_PDF_TO_GEMINI):
+        return None
+    if not pdf_path.exists() or pdf_path.is_symlink():
+        return None
+    size_bytes = pdf_path.stat().st_size
+    if size_bytes > 50 * 1024 * 1024:
+        return None
+
+    now = time.time()
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT file_name, file_uri, mime_type, uploaded_ts FROM gemini_file_uploads WHERE sha256 = ?",
+            (sha256,),
+        ).fetchone()
+    if row and (now - float(row["uploaded_ts"])) < GEMINI_FILE_TTL_SEC:
+        return {"file_uri": row["file_uri"], "mime_type": row["mime_type"] or "application/pdf"}
+
+    raw = pdf_path.read_bytes()
+    headers = {"x-goog-api-key": GEMINI_API_KEY}
+    try:
+        async with httpx.AsyncClient(timeout=90, follow_redirects=False) as client:
+            start = await client.post(
+                "https://generativelanguage.googleapis.com/upload/v1beta/files",
+                headers={
+                    **headers,
+                    "X-Goog-Upload-Protocol": "resumable",
+                    "X-Goog-Upload-Command": "start",
+                    "X-Goog-Upload-Header-Content-Length": str(len(raw)),
+                    "X-Goog-Upload-Header-Content-Type": "application/pdf",
+                },
+                json={"file": {"display_name": pdf_path.name}},
+            )
+            start.raise_for_status()
+            upload_url = start.headers.get("x-goog-upload-url", "")
+            if not upload_url:
+                return None
+
+            up = await client.post(
+                upload_url,
+                headers={
+                    "X-Goog-Upload-Offset": "0",
+                    "X-Goog-Upload-Command": "upload, finalize",
+                },
+                content=raw,
+            )
+            up.raise_for_status()
+            file_info = (up.json() or {}).get("file") or {}
+            file_name = file_info.get("name", "")
+            file_uri = file_info.get("uri", "")
+            mime_type = file_info.get("mimeType") or "application/pdf"
+            state = file_info.get("state", "ACTIVE")
+
+            if file_name and state == "PROCESSING":
+                for _ in range(12):
+                    await asyncio.sleep(2)
+                    st = await client.get(
+                        f"https://generativelanguage.googleapis.com/v1beta/{file_name}",
+                        headers=headers,
+                    )
+                    if st.is_success:
+                        file_info = st.json() or {}
+                        state = file_info.get("state", "")
+                        file_uri = file_info.get("uri") or file_uri
+                        if state != "PROCESSING":
+                            break
+
+            if not file_uri or state == "FAILED":
+                return None
+
+            with get_db() as conn:
+                conn.execute(
+                    """
+                    INSERT INTO gemini_file_uploads (sha256, filename, file_name, file_uri, mime_type, uploaded_ts)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(sha256) DO UPDATE SET
+                        filename = excluded.filename,
+                        file_name = excluded.file_name,
+                        file_uri = excluded.file_uri,
+                        mime_type = excluded.mime_type,
+                        uploaded_ts = excluded.uploaded_ts
+                    """,
+                    (sha256, pdf_path.name, file_name, file_uri, mime_type, time.time()),
+                )
+            return {"file_uri": file_uri, "mime_type": mime_type}
+    except Exception:
+        return None
+
+
+async def _call_gemini(contents: list[dict], system_instruction: str) -> tuple[str, str]:
+    last_err = ""
+    for model in GEMINI_FALLBACK_MODELS:
+        try:
+            async with httpx.AsyncClient(timeout=60, follow_redirects=False) as client:
+                r = await client.post(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                    headers={"x-goog-api-key": GEMINI_API_KEY},
+                    json={
+                        "system_instruction": {"parts": [{"text": system_instruction}]},
+                        "contents": contents,
+                    },
+                )
+                r.raise_for_status()
+                body = r.json()
+            candidates = body.get("candidates") or []
+            parts = (candidates[0].get("content") or {}).get("parts") or [] if candidates else []
+            text = "\n".join(p.get("text", "") for p in parts).strip()
+            if text:
+                return text, model
+        except httpx.HTTPError as e:
+            last_err = str(e)
+            continue
+    raise httpx.HTTPError(last_err or "All Gemini models failed")
+
+
 init_db()
 if not INDEX_PATH.exists():
     build_index()
@@ -524,7 +784,9 @@ def health():
         "status": "ok",
         "pdf_count": len(idx),
         "ocr_enabled": ENABLE_OCR,
+        "pdf_attachment_enabled": ATTACH_PDF_TO_GEMINI,
         "gemini_enabled": bool(GEMINI_API_KEY),
+        "gemini_models": GEMINI_FALLBACK_MODELS,
         "google_search_enabled": bool(GOOGLE_CSE_KEY and GOOGLE_CSE_CX),
         "write_key_required": REQUIRE_WRITE_KEY,
         "portal_modules": [
@@ -698,14 +960,20 @@ def videos_json():
 def quran_chapters():
     cat = load_json(ROOT / "catalog.json", {})
     chapters = cat.get("quran_chapters")
-    if isinstance(chapters, list) and chapters:
+    if isinstance(chapters, list) and len(chapters) >= 114:
         return {"chapters": chapters}
     return {
         "chapters": [
-            {"surah": 1, "name": "Al-Fatihah", "arabic": "الفاتحة", "verses": 7, "reciter": "Archive Tilawat", "audio_url": "https://www.alislam.org/quran/"},
-            {"surah": 2, "name": "Al-Baqarah", "arabic": "البقرة", "verses": 286, "reciter": "Archive Tilawat", "audio_url": "https://www.alislam.org/quran/"},
-            {"surah": 36, "name": "Ya-Sin", "arabic": "يس", "verses": 83, "reciter": "Archive Tilawat", "audio_url": "https://www.alislam.org/quran/"},
-            {"surah": 67, "name": "Al-Mulk", "arabic": "الملك", "verses": 30, "reciter": "Archive Tilawat", "audio_url": "https://www.alislam.org/quran/"},
+            {
+                "surah": num,
+                "name": name,
+                "arabic": arabic,
+                "verses": verses,
+                "revelation": rev,
+                "reciter": "Archive Tilawat",
+                "audio_url": f"https://www.alislam.org/quran/{num}/",
+            }
+            for num, name, arabic, verses, rev in QURAN_CHAPTERS_114
         ]
     }
 
@@ -958,53 +1226,75 @@ async def ai_ask(req: AskRequest):
     context_block = "\n".join(f"[{f} p.{p}] {s}" for _, f, p, s in top)
     web_block = "\n".join(f"[WEB: {w['title']} | {w['link']}] {w['snippet']}" for w in web_results)
     citations = [{"filename": f, "page": p} for _, f, p, _ in top]
-
     no_cache_for_selected = bool(selected_file and not cache.get(selected_file))
 
-    if strict_mode and not top and not web_results and not GEMINI_API_KEY:
+    attached_file: Optional[dict] = None
+    if selected_file and GEMINI_API_KEY and ATTACH_PDF_TO_GEMINI:
+        pdf_path = safe_pdf_path(selected_file)
+        if pdf_path.exists() and not pdf_path.is_symlink():
+            sha = idx.get(selected_file, {}).get("sha256") or hashlib.sha256(pdf_path.read_bytes()).hexdigest()
+            attached_file = await _ensure_gemini_file_uri(pdf_path, sha)
+
+    with get_db() as conn:
+        prior_rows = conn.execute(
+            "SELECT role, content FROM chat_history WHERE session_id = ? ORDER BY id DESC LIMIT 6",
+            (session_id,),
+        ).fetchall()
+    history_contents = [
+        {"role": "model" if r["role"] == "assistant" else "user", "parts": [{"text": r["content"][:1500]}]}
+        for r in reversed(prior_rows)
+    ]
+
+    model_used = None
+    if strict_mode and not top and not web_results and not attached_file and not GEMINI_API_KEY:
         answer = (
             f"No cached text passages were found in {selected_file} (it may be scanned/image-only). "
-            "Set GEMINI_API_KEY for metadata/general answers, enable OCR + POST /reindex, or toggle "
+            "Set GEMINI_API_KEY for direct PDF reading & AI answers, or toggle "
             "'Compare across all PDFs' / 'Include external Google results'."
         )
     elif GEMINI_API_KEY:
-        if strict_mode and not top:
+        if attached_file:
             scope_rule = (
-                f"STRICT SCOPE: No cached text passages were matched inside '{selected_file}' "
-                f"(cached_pages_empty={no_cache_for_selected}, pdf_metadata={meta_line}). "
-                f"Answer directly in language '{lang}' using the filename/metadata if known, "
-                "briefly note that no PDF page text was cached (so no page citations are included), "
-                "and do NOT invent page numbers."
+                f"The PDF '{selected_file}' is attached directly via Gemini File API. Read its pages directly "
+                f"to answer in language '{lang}' (summarize, quote, translate, compare, or extract). "
+                "Cite real page numbers when visible; never dump raw debug flags."
+            )
+        elif strict_mode and not top:
+            scope_rule = (
+                f"No text cache was pre-extracted for '{selected_file}' (metadata: {meta_line}). "
+                f"Answer directly and helpfully in language '{lang}' using your knowledge of the book/topic, "
+                "note briefly that no page text was attached, and never invent page citations."
             )
         elif strict_mode:
             scope_rule = (
-                f"STRICT SCOPE: Answer directly first in language '{lang}'. Use ONLY '{selected_file}' archive passages "
-                "for book citations unless external web snippets are explicitly provided below."
+                f"Answer directly first in language '{lang}'. Prioritize '{selected_file}' passages "
+                "for book citations unless external web snippets are provided."
             )
         else:
             scope_rule = (
-                f"Give a direct, clear answer first in language '{lang}', then cite [filename p.X] or external web sources when used."
+                f"Give a direct, clear answer first in language '{lang}', citing [filename p.X] or web links when used."
             )
-        prompt = (
-            f"You are the AI assistant inside Al Islam Archive (section: {sanitize_query(req.active_section, 64)}, "
-            f"focused_pdf: {selected_file or 'all'}, pdf_metadata: {meta_line}, indexed_pdfs: {len(idx)}).\n"
-            f"{scope_rule}\n\n"
-            f"ARCHIVE PASSAGES:\n{context_block or 'None'}\n\n"
-            f"EXTERNAL / GOOGLE RESULTS:\n{web_block or 'None'}\n\n"
-            f"QUESTION: {q}"
+
+        user_parts: list[dict] = []
+        if attached_file:
+            user_parts.append({"file_data": {"file_uri": attached_file["file_uri"], "mime_type": attached_file["mime_type"]}})
+        user_parts.append({
+            "text": (
+                f"Section: {sanitize_query(req.active_section, 64)} | Focused PDF: {selected_file or 'all'} | "
+                f"Indexed PDFs: {len(idx)} | Metadata: {meta_line}\n"
+                f"{scope_rule}\n\n"
+                f"CACHED SNIPPETS:\n{context_block or 'None'}\n\n"
+                f"EXTERNAL / GOOGLE RESULTS:\n{web_block or 'None'}\n\n"
+                f"QUESTION: {q}"
+            )
+        })
+        contents = [*history_contents, {"role": "user", "parts": user_parts}]
+        sys_inst = (
+            "You are Archive AI inside Al Islam Archive. Be direct, accurate, and multilingual. "
+            "Never output internal debug flags like cached_pages_empty."
         )
         try:
-            async with httpx.AsyncClient(timeout=25, follow_redirects=False) as client:
-                r = await client.post(
-                    f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent",
-                    headers={"x-goog-api-key": GEMINI_API_KEY},
-                    json={"contents": [{"parts": [{"text": prompt}]}]},
-                )
-                r.raise_for_status()
-                body = r.json()
-            candidates = body.get("candidates") or []
-            parts = (candidates[0].get("content") or {}).get("parts") or [] if candidates else []
-            answer = "\n".join(p.get("text", "") for p in parts).strip() or "No response generated."
+            answer, model_used = await _call_gemini(contents, sys_inst)
         except httpx.HTTPError as e:
             answer = f"Gemini request failed ({e}). " + (
                 "Archive matches:\n" + "\n".join(f"• [{f}, p.{p}] {s}" for _, f, p, s in top)
@@ -1035,6 +1325,8 @@ async def ai_ask(req: AskRequest):
         "citations": citations,
         "web_results": web_results,
         "gemini_used": bool(GEMINI_API_KEY),
+        "gemini_model": model_used,
+        "pdf_attached": bool(attached_file),
         "filename": selected_file,
         "strict_filename": strict_mode,
         "no_cache_for_selected": no_cache_for_selected,
