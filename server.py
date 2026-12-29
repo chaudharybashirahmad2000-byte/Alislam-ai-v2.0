@@ -269,18 +269,19 @@ async def security_middleware(request: Request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
-    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
     response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
     if ENABLE_HSTS and _is_https(request):
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     response.headers["Content-Security-Policy"] = (
-        "default-src 'self'; "
-        "img-src 'self' data: https:; "
-        "media-src 'self' https:; "
+        "default-src 'self' blob:; "
+        "img-src 'self' data: blob: https:; "
+        "media-src 'self' blob: https:; "
         "style-src 'self' 'unsafe-inline'; "
         f"script-src 'self' 'nonce-{nonce}'; "
-        "frame-src 'self' https://www.youtube.com https://player.vimeo.com; "
-        "frame-ancestors 'none'; "
+        "frame-src 'self' blob: https://www.youtube.com https://player.vimeo.com; "
+        "object-src 'self' blob:; "
+        "frame-ancestors 'self'; "
         "connect-src 'self'"
     )
     return response
@@ -395,6 +396,20 @@ def safe_pdf_path(filename: str) -> Path:
     return target
 
 
+def _find_arabic_quran_pdf() -> Optional[str]:
+    if not PDF_DIR.exists():
+        return None
+    pdfs = [p.name for p in sorted(PDF_DIR.glob("*.pdf")) if not p.is_symlink()]
+    for name in pdfs:
+        low = name.lower()
+        if "quran" in low and "arabic" in low:
+            return name
+    for name in pdfs:
+        if "quran" in name.lower():
+            return name
+    return None
+
+
 def _extract_pdf_meta(reader: PdfReader) -> dict:
     meta = {}
     try:
@@ -420,7 +435,7 @@ def _ocr_pdf_pages(pdf_path: Path, max_pages: int = 25) -> list[dict]:
     try:
         images = convert_from_path(str(pdf_path), first_page=1, last_page=max_pages, dpi=180)
         for i, img in enumerate(images):
-            txt = (pytesseract.image_to_string(img) or "").strip()
+            txt = (pytesseract.image_to_string(img, lang="ara+eng") or "").strip()
             if txt:
                 pages.append({"page": i + 1, "text": txt[:8000], "ocr": True})
     except Exception:
@@ -730,7 +745,7 @@ async def _ensure_gemini_file_uri(pdf_path: Path, sha256: str) -> Optional[dict]
 
 
 async def _call_gemini(contents: list[dict], system_instruction: str) -> tuple[str, str]:
-    last_err = ""
+    errors: list[str] = []
     for model in GEMINI_FALLBACK_MODELS:
         try:
             async with httpx.AsyncClient(timeout=45, follow_redirects=False) as client:
@@ -750,9 +765,9 @@ async def _call_gemini(contents: list[dict], system_instruction: str) -> tuple[s
             if text:
                 return text, model
         except httpx.HTTPError as e:
-            last_err = str(e)
+            errors.append(f"{model}: {e}")
             continue
-    raise httpx.HTTPError(last_err or "All Gemini models failed")
+    raise httpx.HTTPError(" | ".join(errors) or "All Gemini models failed")
 
 
 init_db()
@@ -787,6 +802,7 @@ def health():
     return {
         "status": "ok",
         "pdf_count": len(idx),
+        "arabic_quran_pdf": _find_arabic_quran_pdf(),
         "ocr_enabled": ENABLE_OCR,
         "pdf_attachment_enabled": ATTACH_PDF_TO_GEMINI,
         "gemini_enabled": bool(GEMINI_API_KEY),
@@ -960,46 +976,79 @@ def videos_json():
     return load_json(ROOT / "videos.json", {"videos": []})
 
 
+def _build_chapter_payload(num: int, name: str, arabic: str, verses: int, rev: str, arabic_pdf: Optional[str]) -> dict:
+    local_file_url = f"/files/{arabic_pdf}" if arabic_pdf else None
+    return {
+        "surah": num,
+        "name": name,
+        "arabic": arabic,
+        "verses": verses,
+        "revelation": rev,
+        "reciter": "Local Arabic PDF",
+        "source_pdf": arabic_pdf,
+        "reader_url": f"/?surah={num}#quran",
+        "file_url": local_file_url,
+        "audio_url": None,
+    }
+
+
 @app.get("/quran/chapters")
 def quran_chapters():
+    arabic_pdf = _find_arabic_quran_pdf()
     cat = load_json(ROOT / "catalog.json", {})
     chapters = cat.get("quran_chapters")
     if isinstance(chapters, list) and len(chapters) >= 114:
-        return {"chapters": chapters}
+        return {"chapters": chapters, "source_pdf": arabic_pdf}
     return {
+        "source_pdf": arabic_pdf,
         "chapters": [
-            {
-                "surah": num,
-                "name": name,
-                "arabic": arabic,
-                "verses": verses,
-                "revelation": rev,
-                "reciter": "Archive Tilawat",
-                "audio_url": f"https://www.alislam.org/quran/{num}/",
-            }
+            _build_chapter_payload(num, name, arabic, verses, rev, arabic_pdf)
             for num, name, arabic, verses, rev in QURAN_CHAPTERS_114
-        ]
+        ],
     }
 
 
 @app.get("/quran/chapters/selected")
 def quran_chapters_selected():
+    arabic_pdf = _find_arabic_quran_pdf()
     by_num = {row[0]: row for row in QURAN_CHAPTERS_114}
     selected = [by_num[n] for n in QURAN_CHAPTERS_14_NUMBERS if n in by_num]
     return {
+        "source_pdf": arabic_pdf,
         "chapters": [
-            {
-                "surah": num,
-                "name": name,
-                "arabic": arabic,
-                "verses": verses,
-                "revelation": rev,
-                "reciter": "Archive Tilawat",
-                "audio_url": f"https://www.alislam.org/quran/{num}/",
-            }
+            _build_chapter_payload(num, name, arabic, verses, rev, arabic_pdf)
             for num, name, arabic, verses, rev in selected
-        ]
+        ],
     }
+
+
+@app.get("/quran/chapters/{surah}")
+def quran_chapter_detail(surah: int):
+    if surah < 1 or surah > 114:
+        raise HTTPException(status_code=404, detail="Surah not found")
+    row = next((r for r in QURAN_CHAPTERS_114 if r[0] == surah), None)
+    if not row:
+        raise HTTPException(status_code=404, detail="Surah not found")
+    num, name, arabic, verses, rev = row
+    arabic_pdf = _find_arabic_quran_pdf()
+    cache = load_json(CACHE_PATH, {})
+    pages = cache.get(arabic_pdf, []) if arabic_pdf else []
+
+    matched_pages = []
+    needles = [arabic, name.lower(), f"surah {num}", f"chapter {num}"]
+    for pg in pages:
+        txt = (pg.get("text") or "").strip()
+        low = txt.lower()
+        if any(n and n in low for n in needles):
+            matched_pages.append({"page": pg.get("page", 1), "text": txt[:2000]})
+        if len(matched_pages) >= 5:
+            break
+
+    payload = _build_chapter_payload(num, name, arabic, verses, rev, arabic_pdf)
+    payload["pages_cached"] = len(pages)
+    payload["matched_pages"] = matched_pages
+    payload["ocr_enabled"] = ENABLE_OCR
+    return payload
 
 
 @app.get("/pdfs")
