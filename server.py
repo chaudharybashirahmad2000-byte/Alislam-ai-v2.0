@@ -206,6 +206,24 @@ async def google_search(q: str = Query(..., min_length=2, max_length=160)):
         for it in data.get("items", [])
     ]
     return {"enabled": True, "results": items}
+import sqlite3
+
+DB_PATH = "chat_history.db"
+
+@app.get("/ai/history")
+def ai_history(session_id: str):
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    try:
+        cur = conn.execute(
+            "SELECT role, content, created_at FROM messages WHERE session_id = ? ORDER BY id ASC",
+            (session_id,),
+        )
+        rows = [dict(r) for r in cur.fetchall()]
+    finally:
+        conn.close()
+    return {"session_id": session_id, "messages": rows}
+
 
 class AskRequest(BaseModel):
     question: str
