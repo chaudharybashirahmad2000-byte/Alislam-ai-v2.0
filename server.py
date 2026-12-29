@@ -139,12 +139,20 @@ def health():
 @app.get("/catalog")
 def catalog():
     return load_json(ROOT / "catalog.json", {"books": []})
+@app.get("/articles.json")
+def articles_json():
+    return load_json(ROOT / "articles.json", {"articles": []})
+
+@app.get("/videos.json")
+def videos_json():
+    return load_json(ROOT / "videos.json", {"videos": []})
+
 
 @app.get("/pdfs")
 def list_pdfs():
-    idx = load_json(INDEX_PATH, {})
-    files = sorted(idx.keys()) if idx else sorted(p.name for p in PDF_DIR.glob("*.pdf"))
+    files = sorted(p.name for p in PDF_DIR.glob("*.pdf"))
     return {"files": files, "count": len(files)}
+
 
 @app.post("/reindex")
 def reindex(x_api_key: Optional[str] = Header(default=None)):
