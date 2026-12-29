@@ -42,6 +42,7 @@ if ALLOWED_ORIGINS:
         allow_headers=["Content-Type", "X-API-Key"],
     )
 
+
 @app.middleware("http")
 async def security_middleware(request: Request, call_next):
     ip = request.client.host if request.client else "unknown"
@@ -69,12 +70,35 @@ async def security_middleware(request: Request, call_next):
     )
     return response
 
+
+def get_db() -> sqlite3.Connection:
+    conn = sqlite3.connect(DB_PATH, timeout=10)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
 def init_db():
-    with sqlite3.connect(DB_PATH) as conn:
+    with get_db() as conn:
+        conn.execute("PRAGMA journal_mode=WAL;")
         conn.execute(
-            "CREATE TABLE IF NOT EXISTS chat_history ("
-            "id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT, role TEXT, content TEXT, ts REAL)"
+            """
+            CREATE TABLE IF NOT EXISTS chat_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id TEXT NOT NULL,
+                role TEXT NOT NULL,
+                content TEXT NOT NULL,
+                filename TEXT,
+                ts REAL NOT NULL
+            )
+            """
         )
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(chat_history)").fetchall()}
+        if "filename" not in cols:
+            conn.execute("ALTER TABLE chat_history ADD COLUMN filename TEXT")
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_chat_history_session_id ON chat_history (session_id, id)"
+        )
+
 
 def load_json(path: Path, default):
     if not path.exists():
@@ -84,15 +108,23 @@ def load_json(path: Path, default):
     except Exception:
         return default
 
+
 def safe_pdf_path(filename: str) -> Path:
     name = Path(filename).name
-    if not name or name != filename or "/" in filename or "\\" in filename or not name.lower().endswith(".pdf"):
+    if (
+        not name
+        or name != filename
+        or "/" in filename
+        or "\\" in filename
+        or not name.lower().endswith(".pdf")
+    ):
         raise HTTPException(status_code=400, detail="Invalid filename")
     base = PDF_DIR.resolve()
     target = (base / name).resolve()
     if base not in target.parents:
         raise HTTPException(status_code=400, detail="Path traversal blocked")
     return target
+
 
 def build_index():
     PDF_DIR.mkdir(exist_ok=True)
@@ -114,17 +146,21 @@ def build_index():
     CACHE_PATH.write_text(json.dumps(cache), encoding="utf-8")
     return index, cache
 
+
 def require_audit_key(x_api_key: Optional[str]):
     if API_KEY and x_api_key != API_KEY:
         raise HTTPException(status_code=401, detail="Unauthorized")
+
 
 init_db()
 if not INDEX_PATH.exists():
     build_index()
 
+
 @app.get("/")
 def index_page():
     return FileResponse(ROOT / "index.html", media_type="text/html; charset=utf-8")
+
 
 @app.get("/health")
 def health():
@@ -136,12 +172,16 @@ def health():
         "google_search_enabled": bool(GOOGLE_CSE_KEY and GOOGLE_CSE_CX),
     }
 
+
 @app.get("/catalog")
 def catalog():
     return load_json(ROOT / "catalog.json", {"books": []})
+
+
 @app.get("/articles.json")
 def articles_json():
     return load_json(ROOT / "articles.json", {"articles": []})
+
 
 @app.get("/videos.json")
 def videos_json():
@@ -159,6 +199,7 @@ def reindex(x_api_key: Optional[str] = Header(default=None)):
     require_audit_key(x_api_key)
     idx, _ = build_index()
     return {"indexed": len(idx), "files": sorted(idx.keys())}
+
 
 @app.get("/audit")
 def audit(x_api_key: Optional[str] = Header(default=None)):
@@ -178,6 +219,7 @@ def audit(x_api_key: Optional[str] = Header(default=None)):
         results.append({"filename": name, "ok": ok, "status": "ok" if ok else "mismatch"})
     return {"verified_count": ok_count, "results": results}
 
+
 @app.get("/files/{filename}")
 def get_file(filename: str, download: int = Query(default=0)):
     target = safe_pdf_path(filename)
@@ -189,6 +231,7 @@ def get_file(filename: str, download: int = Query(default=0)):
         media_type="application/pdf",
         headers={"Content-Disposition": f'{disposition}; filename="{target.name}"'},
     )
+
 
 @app.get("/search/google")
 async def google_search(q: str = Query(..., min_length=2, max_length=160)):
@@ -206,27 +249,59 @@ async def google_search(q: str = Query(..., min_length=2, max_length=160)):
         for it in data.get("items", [])
     ]
     return {"enabled": True, "results": items}
-import sqlite3
 
-DB_PATH = "chat_history.db"
+
+@app.get("/ai/sessions")
+def ai_sessions(limit: int = Query(default=25, ge=1, le=100)):
+    try:
+        with get_db() as conn:
+            rows = conn.execute(
+                """
+                SELECT
+                    session_id,
+                    MAX(filename) AS filename,
+                    MAX(ts) AS last_ts,
+                    COUNT(*) AS message_count
+                FROM chat_history
+                GROUP BY session_id
+                ORDER BY last_ts DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+        return {"sessions": [dict(r) for r in rows]}
+    except sqlite3.Error as e:
+        raise HTTPException(status_code=500, detail=f"SQLite error: {e}")
+
 
 @app.get("/ai/history")
-def ai_history(session_id: str):
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
+def ai_history(session_id: str = Query(..., min_length=1, max_length=128)):
     try:
-        cur = conn.execute(
-            "SELECT role, content FROM messages WHERE session_id = ? ORDER BY rowid ASC",
-            (session_id,),
-        )
-        rows = [{"role": r["role"], "content": r["content"]} for r in cur.fetchall()]
-        return {"session_id": session_id, "messages": rows}
-    except sqlite3.OperationalError as e:
+        with get_db() as conn:
+            rows = conn.execute(
+                """
+                SELECT id, role, content, filename, ts
+                FROM chat_history
+                WHERE session_id = ?
+                ORDER BY id ASC
+                """,
+                (session_id,),
+            ).fetchall()
+        return {
+            "session_id": session_id,
+            "messages": [
+                {
+                    "id": r["id"],
+                    "role": r["role"],
+                    "content": r["content"],
+                    "filename": r["filename"],
+                    "ts": r["ts"],
+                }
+                for r in rows
+            ],
+        }
+    except sqlite3.Error as e:
         raise HTTPException(status_code=500, detail=f"SQLite error: {e}")
-    finally:
-        conn.close()
-
-
 
 
 class AskRequest(BaseModel):
@@ -234,7 +309,9 @@ class AskRequest(BaseModel):
     session_id: str = "default"
     filename: Optional[str] = None
     compare_all: bool = False
+    strict_filename: bool = True
     active_section: str = "Library"
+
 
 @app.post("/ai/ask")
 async def ai_ask(req: AskRequest):
@@ -244,61 +321,4 @@ async def ai_ask(req: AskRequest):
 
     cache = load_json(CACHE_PATH, {})
     idx = load_json(INDEX_PATH, {})
-    terms = [t for t in re.findall(r"[A-Za-z0-9]{3,}", q.lower())]
-
-    targets = sorted(cache.keys())
-    if req.filename and not req.compare_all:
-        safe = Path(req.filename).name
-        if safe in cache:
-            targets = [safe]
-
-    snippets = []
-    for fname in targets:
-        for pg in cache.get(fname, []):
-            txt = pg.get("text", "")
-            score = sum(txt.lower().count(t) for t in terms)
-            if score > 0:
-                snippets.append((score, fname, pg.get("page", 1), txt[:500].replace("\n", " ")))
-    snippets.sort(key=lambda x: x[0], reverse=True)
-    top = snippets[:6]
-
-    context_block = "\n".join(f"[{f} p.{p}] {s}" for _, f, p, s in top)
-    citations = [{"filename": f, "page": p} for _, f, p, _ in top]
-
-    if GEMINI_API_KEY:
-        prompt = (
-            f"You are the AI assistant inside Al Islam Archive (section: {req.active_section}, "
-            f"focused_pdf: {req.filename or 'all'}, indexed_pdfs: {len(idx)}).\n"
-            f"Answer concisely using the archive passages below when relevant, and cite [filename p.X].\n\n"
-            f"PASSAGES:\n{context_block or 'No local PDF text cached yet.'}\n\nQUESTION: {q}"
-        )
-        async with httpx.AsyncClient(timeout=25) as client:
-            r = await client.post(
-                f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent",
-                params={"key": GEMINI_API_KEY},
-                json={"contents": [{"parts": [{"text": prompt}]}]},
-            )
-            r.raise_for_status()
-            body = r.json()
-        parts = body.get("candidates", [{}])[0].get("content", {}).get("parts", [])
-        answer = "\n".join(p.get("text", "") for p in parts).strip() or "No response generated."
-    else:
-        if top:
-            answer = "Archive matches:\n\n" + "\n\n".join(f"• [{f}, p.{p}] {s}" for _, f, p, s in top)
-        else:
-            answer = (
-                f"Archive status: {len(idx)} PDF(s) indexed, section '{req.active_section}'. "
-                "Add PDFs to ./pdfs and set GEMINI_API_KEY in Render for full generative answers."
-            )
-
-    with sqlite3.connect(DB_PATH) as conn:
-        conn.execute(
-            "INSERT INTO chat_history (session_id, role, content, ts) VALUES (?, ?, ?, ?)",
-            (req.session_id, "user", q, time.time()),
-        )
-        conn.execute(
-            "INSERT INTO chat_history (session_id, role, content, ts) VALUES (?, ?, ?, ?)",
-            (req.session_id, "assistant", answer, time.time()),
-        )
-
-    return {"answer": answer, "citations": citations, "gemini_used": bool(GEMINI_API_KEY)}
+    terms =
