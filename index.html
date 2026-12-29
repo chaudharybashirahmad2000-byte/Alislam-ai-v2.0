@@ -317,7 +317,7 @@
         if (typeof filename === "string") setFocus(filename);
         el.drawer.classList.add("open");
         if (!el.chat.children.length) {
-          await hydrateSession(sid, { syncPdf: false });
+          await hydrateSession(sid, { syncPdf: !filename });
         }
         if (state.historyOpen) await loadHistory();
       }
