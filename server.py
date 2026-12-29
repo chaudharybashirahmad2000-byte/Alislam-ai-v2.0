@@ -32,6 +32,7 @@ TRUST_PROXY_HEADERS = os.environ.get("TRUST_PROXY_HEADERS", "0").strip() == "1"
 ENABLE_HSTS = os.environ.get("ENABLE_HSTS", "1").strip() == "1"
 ENABLE_OCR = os.environ.get("ENABLE_OCR", "0").strip() == "1"
 ATTACH_PDF_TO_GEMINI = os.environ.get("ATTACH_PDF_TO_GEMINI", "1").strip() == "1"
+GEMINI_UPLOAD_MAX_BYTES = max(1, int(os.environ.get("GEMINI_UPLOAD_MAX_MB", "25"))) * 1024 * 1024
 GEMINI_FILE_TTL_SEC = 47 * 3600
 
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
@@ -195,6 +196,8 @@ QURAN_CHAPTERS_114 = [
     (113, "Al-Falaq", "الفلق", 5, "Meccan"),
     (114, "An-Nas", "الناس", 6, "Meccan"),
 ]
+
+QURAN_CHAPTERS_14_NUMBERS = [1, 2, 18, 32, 36, 48, 55, 56, 67, 73, 78, 97, 112, 113]
 
 app = FastAPI(title="Al Islam Archive HUD", docs_url=None, redoc_url=None)
 
@@ -458,13 +461,14 @@ def build_index():
 
 
 def _verify_key(x_api_key: Optional[str], required: bool):
-    if required and not API_KEY:
+    if not required:
+        return
+    if not API_KEY:
         raise HTTPException(status_code=503, detail="API key not configured")
-    if API_KEY:
-        supplied = (x_api_key or "").encode("utf-8")
-        expected = API_KEY.encode("utf-8")
-        if not hmac.compare_digest(supplied, expected):
-            raise HTTPException(status_code=401, detail="Unauthorized")
+    supplied = (x_api_key or "").encode("utf-8")
+    expected = API_KEY.encode("utf-8")
+    if not hmac.compare_digest(supplied, expected):
+        raise HTTPException(status_code=401, detail="Unauthorized")
 
 
 def require_audit_key(x_api_key: Optional[str]):
@@ -642,7 +646,7 @@ async def _ensure_gemini_file_uri(pdf_path: Path, sha256: str) -> Optional[dict]
     if not pdf_path.exists() or pdf_path.is_symlink():
         return None
     size_bytes = pdf_path.stat().st_size
-    if size_bytes > 50 * 1024 * 1024:
+    if size_bytes > GEMINI_UPLOAD_MAX_BYTES:
         return None
 
     now = time.time()
@@ -657,7 +661,7 @@ async def _ensure_gemini_file_uri(pdf_path: Path, sha256: str) -> Optional[dict]
     raw = pdf_path.read_bytes()
     headers = {"x-goog-api-key": GEMINI_API_KEY}
     try:
-        async with httpx.AsyncClient(timeout=90, follow_redirects=False) as client:
+        async with httpx.AsyncClient(timeout=45, follow_redirects=False) as client:
             start = await client.post(
                 "https://generativelanguage.googleapis.com/upload/v1beta/files",
                 headers={
@@ -690,8 +694,8 @@ async def _ensure_gemini_file_uri(pdf_path: Path, sha256: str) -> Optional[dict]
             state = file_info.get("state", "ACTIVE")
 
             if file_name and state == "PROCESSING":
-                for _ in range(12):
-                    await asyncio.sleep(2)
+                for _ in range(6):
+                    await asyncio.sleep(1.5)
                     st = await client.get(
                         f"https://generativelanguage.googleapis.com/v1beta/{file_name}",
                         headers=headers,
@@ -729,7 +733,7 @@ async def _call_gemini(contents: list[dict], system_instruction: str) -> tuple[s
     last_err = ""
     for model in GEMINI_FALLBACK_MODELS:
         try:
-            async with httpx.AsyncClient(timeout=60, follow_redirects=False) as client:
+            async with httpx.AsyncClient(timeout=45, follow_redirects=False) as client:
                 r = await client.post(
                     f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
                     headers={"x-goog-api-key": GEMINI_API_KEY},
@@ -974,6 +978,26 @@ def quran_chapters():
                 "audio_url": f"https://www.alislam.org/quran/{num}/",
             }
             for num, name, arabic, verses, rev in QURAN_CHAPTERS_114
+        ]
+    }
+
+
+@app.get("/quran/chapters/selected")
+def quran_chapters_selected():
+    by_num = {row[0]: row for row in QURAN_CHAPTERS_114}
+    selected = [by_num[n] for n in QURAN_CHAPTERS_14_NUMBERS if n in by_num]
+    return {
+        "chapters": [
+            {
+                "surah": num,
+                "name": name,
+                "arabic": arabic,
+                "verses": verses,
+                "revelation": rev,
+                "reciter": "Archive Tilawat",
+                "audio_url": f"https://www.alislam.org/quran/{num}/",
+            }
+            for num, name, arabic, verses, rev in selected
         ]
     }
 
@@ -1298,7 +1322,7 @@ async def ai_ask(req: AskRequest):
         except httpx.HTTPError as e:
             answer = f"Gemini request failed ({e}). " + (
                 "Archive matches:\n" + "\n".join(f"• [{f}, p.{p}] {s}" for _, f, p, s in top)
-                if top else "Try again in a moment."
+                if top else "Check GEMINI_API_KEY and GEMINI_FALLBACK_MODELS on Render."
             )
     else:
         parts_out = []
