@@ -30,6 +30,7 @@ REQUIRE_AUDIT_KEY = os.environ.get("REQUIRE_AUDIT_KEY", "0").strip() == "1"
 REQUIRE_WRITE_KEY = os.environ.get("REQUIRE_WRITE_KEY", "0").strip() == "1"
 TRUST_PROXY_HEADERS = os.environ.get("TRUST_PROXY_HEADERS", "0").strip() == "1"
 ENABLE_HSTS = os.environ.get("ENABLE_HSTS", "1").strip() == "1"
+ENABLE_OCR = os.environ.get("ENABLE_OCR", "0").strip() == "1"
 
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 GEMINI_MODEL = (
@@ -246,6 +247,39 @@ def safe_pdf_path(filename: str) -> Path:
     return target
 
 
+def _extract_pdf_meta(reader: PdfReader) -> dict:
+    meta = {}
+    try:
+        raw_meta = reader.metadata or {}
+        for k in ("title", "author", "subject", "creator", "producer"):
+            val = getattr(raw_meta, k, None) or raw_meta.get(f"/{k.capitalize()}")
+            if val:
+                meta[k] = str(val).strip()[:240]
+    except Exception:
+        pass
+    return meta
+
+
+def _ocr_pdf_pages(pdf_path: Path, max_pages: int = 25) -> list[dict]:
+    if not ENABLE_OCR:
+        return []
+    try:
+        from pdf2image import convert_from_path  # type: ignore
+        import pytesseract  # type: ignore
+    except Exception:
+        return []
+    pages = []
+    try:
+        images = convert_from_path(str(pdf_path), first_page=1, last_page=max_pages, dpi=180)
+        for i, img in enumerate(images):
+            txt = (pytesseract.image_to_string(img) or "").strip()
+            if txt:
+                pages.append({"page": i + 1, "text": txt[:8000], "ocr": True})
+    except Exception:
+        return []
+    return pages
+
+
 def build_index():
     PDF_DIR.mkdir(exist_ok=True)
     index, cache = {}, {}
@@ -253,16 +287,25 @@ def build_index():
         if p.is_symlink():
             continue
         raw = p.read_bytes()
-        index[p.name] = {"sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw)}
         pages = []
+        meta = {}
         try:
             reader = PdfReader(str(p))
+            meta = _extract_pdf_meta(reader)
             for i, page in enumerate(reader.pages):
                 txt = (page.extract_text() or "").strip()
                 if txt:
                     pages.append({"page": i + 1, "text": txt[:8000]})
         except Exception:
             pages = []
+        if not pages and ENABLE_OCR:
+            pages = _ocr_pdf_pages(p)
+        index[p.name] = {
+            "sha256": hashlib.sha256(raw).hexdigest(),
+            "bytes": len(raw),
+            "pages_cached": len(pages),
+            "meta": meta,
+        }
         cache[p.name] = pages
     INDEX_PATH.write_text(json.dumps(index, indent=2), encoding="utf-8")
     CACHE_PATH.write_text(json.dumps(cache), encoding="utf-8")
@@ -480,6 +523,7 @@ def health():
     return {
         "status": "ok",
         "pdf_count": len(idx),
+        "ocr_enabled": ENABLE_OCR,
         "gemini_enabled": bool(GEMINI_API_KEY),
         "google_search_enabled": bool(GOOGLE_CSE_KEY and GOOGLE_CSE_CX),
         "write_key_required": REQUIRE_WRITE_KEY,
@@ -870,7 +914,7 @@ async def ai_ask(req: AskRequest):
 
     cache = load_json(CACHE_PATH, {})
     idx = load_json(INDEX_PATH, {})
-    terms = [t for t in re.findall(r"[A-Za-z0-9]{3,}", q.lower())]
+    terms = [t for t in re.findall(r"[A-Za-z0-9]{2,}", q.lower())]
 
     selected_file: Optional[str] = None
     if req.filename:
@@ -909,25 +953,41 @@ async def ai_ask(req: AskRequest):
         except HTTPException:
             web_results = []
 
+    file_meta = idx.get(selected_file, {}).get("meta", {}) if selected_file else {}
+    meta_line = ", ".join(f"{k}={v}" for k, v in file_meta.items()) if file_meta else "none"
     context_block = "\n".join(f"[{f} p.{p}] {s}" for _, f, p, s in top)
     web_block = "\n".join(f"[WEB: {w['title']} | {w['link']}] {w['snippet']}" for w in web_results)
     citations = [{"filename": f, "page": p} for _, f, p, _ in top]
 
-    if strict_mode and not top and not web_results:
+    no_cache_for_selected = bool(selected_file and not cache.get(selected_file))
+
+    if strict_mode and not top and not web_results and not GEMINI_API_KEY:
         answer = (
-            f"No cached passages were found in {selected_file} for that question. "
-            "Enable 'Compare across all PDFs' or 'Include external Google results' to widen the lookup."
+            f"No cached text passages were found in {selected_file} (it may be scanned/image-only). "
+            "Set GEMINI_API_KEY for metadata/general answers, enable OCR + POST /reindex, or toggle "
+            "'Compare across all PDFs' / 'Include external Google results'."
         )
     elif GEMINI_API_KEY:
-        scope_rule = (
-            f"STRICT SCOPE: Answer directly first in language '{lang}'. Use ONLY '{selected_file}' archive passages "
-            "for book citations unless external web snippets are explicitly provided below."
-            if strict_mode
-            else f"Give a direct, clear answer first in language '{lang}', then cite [filename p.X] or external web sources when used."
-        )
+        if strict_mode and not top:
+            scope_rule = (
+                f"STRICT SCOPE: No cached text passages were matched inside '{selected_file}' "
+                f"(cached_pages_empty={no_cache_for_selected}, pdf_metadata={meta_line}). "
+                f"Answer directly in language '{lang}' using the filename/metadata if known, "
+                "briefly note that no PDF page text was cached (so no page citations are included), "
+                "and do NOT invent page numbers."
+            )
+        elif strict_mode:
+            scope_rule = (
+                f"STRICT SCOPE: Answer directly first in language '{lang}'. Use ONLY '{selected_file}' archive passages "
+                "for book citations unless external web snippets are explicitly provided below."
+            )
+        else:
+            scope_rule = (
+                f"Give a direct, clear answer first in language '{lang}', then cite [filename p.X] or external web sources when used."
+            )
         prompt = (
             f"You are the AI assistant inside Al Islam Archive (section: {sanitize_query(req.active_section, 64)}, "
-            f"focused_pdf: {selected_file or 'all'}, indexed_pdfs: {len(idx)}).\n"
+            f"focused_pdf: {selected_file or 'all'}, pdf_metadata: {meta_line}, indexed_pdfs: {len(idx)}).\n"
             f"{scope_rule}\n\n"
             f"ARCHIVE PASSAGES:\n{context_block or 'None'}\n\n"
             f"EXTERNAL / GOOGLE RESULTS:\n{web_block or 'None'}\n\n"
@@ -977,5 +1037,6 @@ async def ai_ask(req: AskRequest):
         "gemini_used": bool(GEMINI_API_KEY),
         "filename": selected_file,
         "strict_filename": strict_mode,
+        "no_cache_for_selected": no_cache_for_selected,
         "lang": lang,
     }
