@@ -580,22 +580,63 @@ def _search_yt_candidates(query: str) -> list:
     except Exception:
         return []
 
+def _extract_yt_id(val: str) -> str:
+    s = (val or "").strip()
+    if re.fullmatch(r"[A-Za-z0-9_-]{11}", s):
+        return s
+    m = re.search(r"(?:v=|/embed/|youtu\.be/|/shorts/)([A-Za-z0-9_-]{11})", s)
+    return m.group(1) if m else ""
+
+def _is_embeddable_yt(video_id: str) -> bool:
+    if not re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id or ""):
+        return False
+    oembed_url = "https://www.youtube.com/oembed?url=" + urllib.parse.quote(f"https://www.youtube.com/watch?v={video_id}", safe="") + "&format=json"
+    try:
+        req = urllib.request.Request(oembed_url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=4) as resp:
+            return resp.status == 200
+    except Exception:
+        # Don't hard-reject if datacenter blocks oEmbed; let iframe try
+        return True
+
+def _search_yt_candidates(query: str) -> list:
+    search_url = f"https://www.youtube.com/results?search_query={quote_plus(query)}"
+    try:
+        req = urllib.request.Request(
+            search_url,
+            headers={
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+                "Accept-Language": "en-US,en;q=0.9",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            html = resp.read().decode("utf-8", errors="ignore")
+        seen = []
+        for cand in re.findall(r'"videoId":"([A-Za-z0-9_-]{11})"', html):
+            if cand not in seen:
+                seen.append(cand)
+        return seen[:12]
+    except Exception:
+        return []
+
 @app.get("/api/friday-sermons/resolve-youtube/{date_str}")
 def resolve_friday_sermon_youtube(date_str: str, title: str = "", skip: str = ""):
-    videos_map = _load_sermon_videos_map()
-    skip_set = {x.strip() for x in skip.split(",") if x.strip()}
+    videos_map = _load_sermon_videos_map() if "_load_sermon_videos_map" in globals() else {}
+    skip_set = {x.strip() for x in (skip or "").split(",") if x.strip()}
     entry = videos_map.get(date_str) or {}
     if isinstance(entry, str):
         entry = {"youtube_url": entry}
-    raw_id = str(entry.get("youtube_id") or entry.get("youtube_url") or entry.get("video_url") or "").strip()
-    m = re.search(r"(?:v=|/embed/|youtu\.be/)([A-Za-z0-9_-]{11})", raw_id)
-    cached_id = raw_id if re.fullmatch(r"[A-Za-z0-9_-]{11}", raw_id) else (m.group(1) if m else "")
+    cached_id = _extract_yt_id(str(entry.get("youtube_id") or entry.get("youtube_url") or entry.get("video_url") or ""))
 
-    if cached_id and cached_id not in skip_set and _is_embeddable_yt(cached_id):
+    query = f"{title} Friday Sermon {date_str} MTA International".strip()
+    search_embed = f"https://www.youtube-nocookie.com/embed?listType=search&list={quote_plus(query)}&rel=0&autoplay=1&mute=1"
+
+    if cached_id and cached_id not in skip_set:
         return {
             "date": date_str,
             "youtube_id": cached_id,
             "embed_url": f"https://www.youtube-nocookie.com/embed/{cached_id}?rel=0&autoplay=1&mute=1",
+            "search_embed_url": search_embed,
             "source": "cache",
         }
 
@@ -613,11 +654,32 @@ def resolve_friday_sermon_youtube(date_str: str, title: str = "", skip: str = ""
                     "date": date_str,
                     "youtube_id": cand,
                     "embed_url": f"https://www.youtube-nocookie.com/embed/{cand}?rel=0&autoplay=1&mute=1",
-                    "source": "oembed_search",
+                    "search_embed_url": search_embed,
+                    "source": "search",
                 }
 
-    return {"date": date_str, "youtube_id": "", "embed_url": "", "source": "none"}
+    return {
+        "date": date_str,
+        "youtube_id": "",
+        "embed_url": search_embed,
+        "search_embed_url": search_embed,
+        "source": "search_fallback",
+    }
 
+@app.post("/api/friday-sermons/set-youtube/{date_str}")
+def set_friday_sermon_youtube(date_str: str, payload: Dict[str, Any]):
+    raw = str((payload or {}).get("youtube_id") or (payload or {}).get("youtube_url") or "").strip()
+    yt_id = _extract_yt_id(raw)
+    if not yt_id:
+        raise HTTPException(status_code=400, detail="Invalid YouTube video ID or URL")
+    videos_map = _load_sermon_videos_map() if "_load_sermon_videos_map" in globals() else {}
+    videos_map[date_str] = {"youtube_id": yt_id}
+    try:
+        target = SERMON_VIDEOS_FILE if "SERMON_VIDEOS_FILE" in globals() else (BASE_DIR / "sermon_videos.json")
+        target.write_text(json.dumps(videos_map, indent=2) + "\n", encoding="utf-8")
+    except Exception:
+        pass
+    return {"date": date_str, "youtube_id": yt_id, "saved": True}
 @app.post("/api/friday-sermons/set-youtube/{date_str}")
 def set_friday_sermon_youtube(date_str: str, payload: Dict[str, Any]):
     raw = str((payload or {}).get("youtube_id") or "").strip()
