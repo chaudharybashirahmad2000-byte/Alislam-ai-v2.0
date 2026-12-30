@@ -557,17 +557,27 @@ def resolve_friday_sermon_youtube(date_str: str, title: str = ""):
     raw_id = str(entry.get("youtube_id") or entry.get("youtube_url") or entry.get("video_url") or "").strip()
     m = re.search(r"(?:v=|/embed/|youtu\.be/)([A-Za-z0-9_-]{11})", raw_id)
     yt_id = raw_id if re.fullmatch(r"[A-Za-z0-9_-]{11}", raw_id) else (m.group(1) if m else "")
-    if yt_id:
-        return {"date": date_str, "youtube_id": yt_id, "source": "cache"}
+    query = f"{title} Friday Sermon {date_str} MTA International".strip()
+    fallback_embed = f"https://www.youtube-nocookie.com/embed?listType=search&list={quote_plus(query)}&rel=0&autoplay=1&mute=1"
 
-    query = quote_plus(f"{title} Friday Sermon {date_str} MTA International".strip())
-    search_url = f"https://www.youtube.com/results?search_query={query}"
+    if yt_id:
+        return {
+            "date": date_str,
+            "youtube_id": yt_id,
+            "embed_url": f"https://www.youtube-nocookie.com/embed/{yt_id}?rel=0&autoplay=1&mute=1",
+            "source": "cache",
+        }
+
+    search_url = f"https://www.youtube.com/results?search_query={quote_plus(query)}"
     try:
         req = urllib.request.Request(
             search_url,
-            headers={"User-Agent": "Mozilla/5.0", "Accept-Language": "en-US,en;q=0.9"},
+            headers={
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+                "Accept-Language": "en-US,en;q=0.9",
+            },
         )
-        with urllib.request.urlopen(req, timeout=8) as resp:
+        with urllib.request.urlopen(req, timeout=5) as resp:
             html = resp.read().decode("utf-8", errors="ignore")
         ids = re.findall(r'"videoId":"([A-Za-z0-9_-]{11})"', html)
         for cand in ids:
@@ -577,11 +587,16 @@ def resolve_friday_sermon_youtube(date_str: str, title: str = ""):
                     SERMON_VIDEOS_FILE.write_text(json.dumps(videos_map, indent=2), encoding="utf-8")
                 except Exception:
                     pass
-                return {"date": date_str, "youtube_id": cand, "source": "youtube_search"}
+                return {
+                    "date": date_str,
+                    "youtube_id": cand,
+                    "embed_url": f"https://www.youtube-nocookie.com/embed/{cand}?rel=0&autoplay=1&mute=1",
+                    "source": "youtube_search",
+                }
     except Exception:
         pass
-    return {"date": date_str, "youtube_id": "", "source": "none"}
 
+    return {"date": date_str, "youtube_id": "", "embed_url": fallback_embed, "source": "embed_search"}
 if __name__ == "__main__":
     import uvicorn
 

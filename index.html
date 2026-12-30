@@ -856,15 +856,28 @@
         }
 
         const title = data.title || data.date;
-        let ytId = data.youtube_id || extractYouTubeId(data.youtube_url || data.video_url || "");
-        if (!ytId) {
+        const query = `${title} Friday Sermon ${dateStr} MTA International`;
+        let embedSrc = "";
+        const ytId = data.youtube_id || extractYouTubeId(data.youtube_url || data.video_url || "");
+        if (ytId) {
+          embedSrc = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?rel=0&autoplay=1&mute=1`;
+        } else {
+          embedSrc = `https://www.youtube-nocookie.com/embed?listType=search&list=${encodeURIComponent(query)}&rel=0&autoplay=1&mute=1`;
           try {
-            const rRes = await fetch(`/api/friday-sermons/resolve-youtube/${encodeURIComponent(dateStr)}?title=${encodeURIComponent(title)}`, { credentials: "include" });
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 3500);
+            const rRes = await fetch(
+              `/api/friday-sermons/resolve-youtube/${encodeURIComponent(dateStr)}?title=${encodeURIComponent(title)}`,
+              { credentials: "include", signal: ctrl.signal }
+            );
+            clearTimeout(timer);
             if (rRes.ok) {
               const rData = await rRes.json();
               if (rData && rData.youtube_id) {
-                ytId = rData.youtube_id;
-                data.youtube_id = ytId;
+                data.youtube_id = rData.youtube_id;
+                embedSrc = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(rData.youtube_id)}?rel=0&autoplay=1&mute=1`;
+              } else if (rData && rData.embed_url) {
+                embedSrc = rData.embed_url;
               }
             }
           } catch {}
@@ -873,10 +886,6 @@
         const fullText = data.text || "";
         const summaryText = fullText.slice(0, 1400) + (fullText.length > 1400 ? "..." : "");
 
-        const playerInner = ytId
-          ? `<iframe id="sermon-yt-frame" src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?rel=0&autoplay=1&mute=1" title="${escapeHtml(title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`
-          : `<div style="height:100%;display:flex;align-items:center;justify-content:center;padding:18px;color:#eef5ef;font-size:14px;">Loading video stream for ${escapeHtml(dateStr)}...</div>`;
-
         reader.innerHTML = `
           <div class="sermon-stage">
             <div class="sermon-hero">
@@ -884,7 +893,9 @@
               <h3>${escapeHtml(title)}</h3>
               <div class="sermon-sub">Friday Sermon delivered by Hazrat Khalifatul Masih V<sup>(aba)</sup></div>
             </div>
-            <div id="sermon-yt-wrap" class="sermon-player-shell ${showPlayer ? "" : "hidden"}">${playerInner}</div>
+            <div id="sermon-yt-wrap" class="sermon-player-shell ${showPlayer ? "" : "hidden"}">
+              <iframe id="sermon-yt-frame" src="${escapeHtml(embedSrc)}" title="${escapeHtml(title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+            </div>
             <div class="sermon-media-bar">
               <div class="sermon-actions">
                 <button id="toggle-yt-player" class="action-btn primary" type="button">${showPlayer ? "Hide Video" : "Video"}</button>
@@ -904,9 +915,13 @@
 
         document.getElementById("toggle-yt-player")?.addEventListener("click", () => {
           const wrap = document.getElementById("sermon-yt-wrap");
+          const frame = document.getElementById("sermon-yt-frame");
           const btn = document.getElementById("toggle-yt-player");
           if (!wrap || !btn) return;
           const hidden = wrap.classList.toggle("hidden");
+          if (!hidden && frame && !frame.getAttribute("src")) {
+            frame.setAttribute("src", embedSrc);
+          }
           btn.textContent = hidden ? "Video" : "Hide Video";
         });
         document.getElementById("tab-sermon-summary")?.addEventListener("click", () => {
