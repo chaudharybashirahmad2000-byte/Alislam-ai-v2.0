@@ -560,8 +560,42 @@ def _is_embeddable_yt(video_id: str) -> bool:
     except Exception:
         return False
 
+def _parse_iso_duration_seconds(iso_dur: str) -> int:
+    m = re.match(r"^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$", (iso_dur or "").strip())
+    if not m:
+        return 0
+    return int(m.group(1) or 0) * 3600 + int(m.group(2) or 0) * 60 + int(m.group(3) or 0)
+
+def _yt_candidate_score(video_id: str, title: str, html_blob: str) -> int:
+    score = 0
+    low_title = (title or "").lower()
+    if "friday sermon" in low_title or "khutba" in low_title or "jalsa" in low_title:
+        score += 40
+    if "mta" in low_title or "al islam" in low_title:
+        score += 25
+    if "#shorts" in low_title or "shorts" in low_title or "clip" in low_title or "highlight" in low_title or "reel" in low_title:
+        score -= 120
+    # Check rough duration text near videoId in search HTML if present
+    idx = html_blob.find(video_id)
+    if idx != -1:
+        window = html_blob[max(0, idx - 200): idx + 900].lower()
+        if "shorts" in window or "/shorts/" in window:
+            score -= 150
+        # Match lengths like "1:04:12" or "52:10" (full sermons are usually 30+ min)
+        dur_matches = re.findall(r'"simpleText":"(\d{1,2}:\d{2}(?::\d{2})?)"', window)
+        for dm in dur_matches:
+            parts = [int(x) for x in dm.split(":")]
+            secs = parts[0]*3600 + parts[1]*60 + parts[2] if len(parts) == 3 else parts[0]*60 + parts[1]
+            if secs >= 1800:
+                score += 80
+            elif secs >= 900:
+                score += 35
+            elif secs <= 180:
+                score -= 120
+    return score
+
 def _search_yt_candidates(query: str) -> list:
-    search_url = f"https://www.youtube.com/results?search_query={quote_plus(query)}"
+    search_url = f"https://www.youtube.com/results?search_query={quote_plus(query)}&sp=EgIQAQ%253D%253D"
     try:
         req = urllib.request.Request(
             search_url,
@@ -576,49 +610,15 @@ def _search_yt_candidates(query: str) -> list:
         for cand in re.findall(r'"videoId":"([A-Za-z0-9_-]{11})"', html):
             if cand not in seen:
                 seen.append(cand)
-        return seen[:12]
+        scored = []
+        for cand in seen[:18]:
+            t_match = re.search(rf'"videoId":"{re.escape(cand)}".*?"title":\s*\{{[^}}]*"text":"([^"]+)"', html)
+            t_val = t_match.group(1) if t_match else ""
+            scored.append((_yt_candidate_score(cand, t_val, html), cand))
+        scored.sort(key=lambda x: x[0], reverse=True)
+        return [cand for score, cand in scored if score > -80] or seen[:12]
     except Exception:
         return []
-
-def _extract_yt_id(val: str) -> str:
-    s = (val or "").strip()
-    if re.fullmatch(r"[A-Za-z0-9_-]{11}", s):
-        return s
-    m = re.search(r"(?:v=|/embed/|youtu\.be/|/shorts/)([A-Za-z0-9_-]{11})", s)
-    return m.group(1) if m else ""
-
-def _is_embeddable_yt(video_id: str) -> bool:
-    if not re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id or ""):
-        return False
-    oembed_url = "https://www.youtube.com/oembed?url=" + urllib.parse.quote(f"https://www.youtube.com/watch?v={video_id}", safe="") + "&format=json"
-    try:
-        req = urllib.request.Request(oembed_url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=4) as resp:
-            return resp.status == 200
-    except Exception:
-        # Don't hard-reject if datacenter blocks oEmbed; let iframe try
-        return True
-
-def _search_yt_candidates(query: str) -> list:
-    search_url = f"https://www.youtube.com/results?search_query={quote_plus(query)}"
-    try:
-        req = urllib.request.Request(
-            search_url,
-            headers={
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-                "Accept-Language": "en-US,en;q=0.9",
-            },
-        )
-        with urllib.request.urlopen(req, timeout=5) as resp:
-            html = resp.read().decode("utf-8", errors="ignore")
-        seen = []
-        for cand in re.findall(r'"videoId":"([A-Za-z0-9_-]{11})"', html):
-            if cand not in seen:
-                seen.append(cand)
-        return seen[:12]
-    except Exception:
-        return []
-
 @app.get("/api/friday-sermons/resolve-youtube/{date_str}")
 def resolve_friday_sermon_youtube(date_str: str, title: str = "", skip: str = ""):
     videos_map = _load_sermon_videos_map() if "_load_sermon_videos_map" in globals() else {}
@@ -628,7 +628,7 @@ def resolve_friday_sermon_youtube(date_str: str, title: str = "", skip: str = ""
         entry = {"youtube_url": entry}
     cached_id = _extract_yt_id(str(entry.get("youtube_id") or entry.get("youtube_url") or entry.get("video_url") or ""))
 
-    query = f"{title} Friday Sermon {date_str} MTA International".strip()
+    query = f"{title} full Friday Sermon {date_str} MTA International".strip()
     search_embed = f"https://www.youtube-nocookie.com/embed?listType=search&list={quote_plus(query)}&rel=0&autoplay=1&mute=1"
 
     if cached_id and cached_id not in skip_set:
@@ -641,8 +641,8 @@ def resolve_friday_sermon_youtube(date_str: str, title: str = "", skip: str = ""
         }
 
     queries = [
-        f"{title} Friday Sermon {date_str} MTA International".strip(),
-        f"Friday Sermon {date_str} Hazrat Khalifatul Masih V MTA".strip(),
+        f"{title} full Friday Sermon {date_str} MTA International".strip(),
+        f"Friday Sermon {date_str} Hazrat Khalifatul Masih V full MTA".strip(),
         f"{title} MTA".strip(),
     ]
     for q in queries:
