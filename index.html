@@ -1258,6 +1258,7 @@
 
     initApp();
   </script>
+
 <!-- ALISLAM_PDF_AI_MENU_PATCH_START -->
 <style>
   .alislam-pdf-actions { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -1305,24 +1306,38 @@
 
 <script>
 (function () {
-  const ALISLAM_URL = "https://www.alislam.org/";
+  const ALFADL_URL = "https://www.alfadl.org/";
 
-  function ensureAlIslamMenu() {
+  function ensureAlFadlMenu() {
+    document.querySelectorAll('[data-alislam-menu="1"]').forEach((el) => el.remove());
+
     const navs = Array.from(document.querySelectorAll("nav, header .nav, header ul, .menu, .nav-links"));
     for (const nav of navs) {
       if (!nav.textContent || !nav.textContent.includes("Library")) continue;
-      if (nav.querySelector('[data-alislam-menu="1"]')) return;
+
+      const existingLinks = Array.from(nav.querySelectorAll("a"));
+      const alIslamLink = existingLinks.find((a) => /^(al-?islam)$/i.test((a.textContent || "").trim()));
+      if (alIslamLink) {
+        alIslamLink.textContent = "Al-Fadl";
+        alIslamLink.href = ALFADL_URL;
+        alIslamLink.target = "_blank";
+        alIslamLink.rel = "noopener";
+        alIslamLink.dataset.alfadlMenu = "1";
+        return;
+      }
+
+      if (nav.querySelector('[data-alfadl-menu="1"]')) return;
       const isList = nav.tagName === "UL";
       const item = isList ? document.createElement("li") : document.createElement("a");
       const link = isList ? document.createElement("a") : item;
-      link.href = ALISLAM_URL;
+      link.href = ALFADL_URL;
       link.target = "_blank";
       link.rel = "noopener";
-      link.textContent = "Al-Islam";
-      link.dataset.alislamMenu = "1";
+      link.textContent = "Al-Fadl";
+      link.dataset.alfadlMenu = "1";
       link.className = nav.querySelector("a")?.className || "";
       if (isList) {
-        item.dataset.alislamMenu = "1";
+        item.dataset.alfadlMenu = "1";
         item.appendChild(link);
         nav.appendChild(item);
       } else {
@@ -1472,7 +1487,7 @@
   });
 
   function runAll() {
-    ensureAlIslamMenu();
+    ensureAlFadlMenu();
     isolateBooksToLibrary();
     enhancePdfRows();
   }
