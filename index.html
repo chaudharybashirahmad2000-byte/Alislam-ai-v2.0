@@ -1265,33 +1265,20 @@
 <style>
   .alislam-pdf-actions { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .alislam-btn {
-    border: 1px solid #1b7a3d;
-    border-radius: 6px;
-    padding: 4px 10px;
-    font-size: 12px;
-    font-weight: 600;
-    cursor: pointer;
-    text-decoration: none;
-    line-height: 1.3;
+    border: 1px solid #1b7a3d; border-radius: 6px; padding: 4px 10px;
+    font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none; line-height: 1.3;
   }
   .alislam-btn-view { background: #ffffff; color: #1b7a3d; }
   .alislam-btn-ai { background: #1b7a3d; color: #ffffff; }
   #alfazl-section {
-    margin: 18px 0;
-    padding: 16px;
-    border: 1px solid #cfe3d6;
-    border-radius: 10px;
-    background: #ffffff;
-    display: none;
+    margin: 18px 0; padding: 16px; border: 1px solid #cfe3d6;
+    border-radius: 10px; background: #ffffff; display: none;
   }
   #alfazl-section.active { display: block; }
   #alfazl-section h2 { margin: 0 0 10px; color: #1b7a3d; font-size: 20px; }
   .alfazl-form { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
   .alfazl-form input[type="text"], .alfazl-form input[type="file"] {
-    padding: 7px 10px;
-    border: 1px solid #b8cbbd;
-    border-radius: 6px;
-    font-size: 13px;
+    padding: 7px 10px; border: 1px solid #b8cbbd; border-radius: 6px; font-size: 13px;
   }
   #alislam-pdf-modal {
     position: fixed; inset: 0; background: rgba(0,0,0,0.65);
@@ -1312,7 +1299,7 @@
 <section id="alfazl-section" aria-label="Al-Fazl">
   <h2>Al-Fazl</h2>
   <p style="margin:0 0 12px;color:#4a5a50;font-size:13px;">
-    Upload Al-Fazl notes or issues here. Any PDF book you upload is routed strictly into the Library section.
+    Upload Al-Fazl notes or issues here. PDF books are routed strictly to the Library section.
   </p>
   <form class="alfazl-form" id="alfazl-upload-form">
     <input type="text" id="alfazl-title-input" placeholder="Title (optional)" />
@@ -1340,80 +1327,36 @@
 (function () {
   const STORAGE_KEY = "alfazl_custom_uploads_v1";
   let memoryUploads = [];
-  const blobUrls = new Map();
+  let isApplying = false;
+  let rafId = 0;
+  let observer = null;
 
   function loadUploads() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) return JSON.parse(raw);
-    } catch (_) {}
+    try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) return JSON.parse(raw); } catch (_) {}
     return memoryUploads;
   }
 
   function saveUploads(items) {
     memoryUploads = items;
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-    } catch (_) {}
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(items)); } catch (_) {}
   }
 
-  function findSectionContainer(headingRegex) {
-    const headings = Array.from(document.querySelectorAll("h1,h2,h3,h4"));
-    const h = headings.find((el) => headingRegex.test((el.textContent || "").trim()));
+  function findSectionContainer(regex) {
+    const h = Array.from(document.querySelectorAll("h1,h2,h3,h4")).find((el) => regex.test((el.textContent || "").trim()));
     return h ? (h.closest("section, article, .section, .panel, .card") || h.parentElement) : null;
   }
 
   function getLibraryList() {
-    const libraryBox = findSectionContainer(/pdf library|library/i);
-    if (!libraryBox) return null;
-    return libraryBox.querySelector("ul, ol, tbody, .library-list, .pdf-list") || libraryBox;
-  }
-
-  function isBookOrPdfEntry(el) {
-    const txt = (el.textContent || "").trim();
-    const href = (el.getAttribute("href") || "").toLowerCase();
-    return /\.pdf\b/i.test(txt) || href.includes(".pdf") || /\/pdfs\/|\/books?\//i.test(href);
-  }
-
-  function isolateBooksToLibrary() {
-    const libraryBox = findSectionContainer(/pdf library|library/i);
-    const articlesBox = findSectionContainer(/^articles$|\barticles\b/i);
-    const libraryList = getLibraryList();
-    if (!libraryBox || !libraryList) return;
-
-    if (articlesBox && articlesBox !== libraryBox) {
-      const leaked = Array.from(articlesBox.querySelectorAll("li, tr, .pdf-item, .library-row, a, div"))
-        .filter((el) => {
-          if (el === articlesBox || el.contains(libraryBox)) return false;
-          if (!isBookOrPdfEntry(el)) return false;
-          const hasChildMatch = Array.from(el.children).some((c) => isBookOrPdfEntry(c));
-          return !hasChildMatch;
-        });
-
-      for (const node of leaked) {
-        if (!node.isConnected) continue;
-        if (node.tagName === "A" && node.parentElement && node.parentElement !== articlesBox) {
-          const parentRow = node.parentElement;
-          if (isBookOrPdfEntry(parentRow)) {
-            libraryList.appendChild(parentRow);
-            continue;
-          }
-        }
-        libraryList.appendChild(node);
-      }
-    }
+    const box = findSectionContainer(/pdf library|library/i);
+    return box ? (box.querySelector("ul, ol, tbody, .library-list, .pdf-list") || box) : null;
   }
 
   function openPdfViewer(title, url) {
     const modal = document.getElementById("alislam-pdf-modal");
-    const frame = document.getElementById("alislam-pdf-frame");
-    const titleEl = document.getElementById("alislam-pdf-title");
-    const tabEl = document.getElementById("alislam-modal-tab");
-    const askBtn = document.getElementById("alislam-modal-ask-ai");
-    titleEl.textContent = title;
-    frame.src = url;
-    tabEl.href = url;
-    askBtn.onclick = () => {
+    document.getElementById("alislam-pdf-title").textContent = title;
+    document.getElementById("alislam-pdf-frame").src = url;
+    document.getElementById("alislam-modal-tab").href = url;
+    document.getElementById("alislam-modal-ask-ai").onclick = () => {
       closePdfViewer();
       askAiAboutPdf(title, url);
     };
@@ -1422,16 +1365,14 @@
 
   function closePdfViewer() {
     const modal = document.getElementById("alislam-pdf-modal");
-    const frame = document.getElementById("alislam-pdf-frame");
     modal.classList.remove("open");
-    frame.src = "";
+    document.getElementById("alislam-pdf-frame").src = "";
   }
 
   function askAiAboutPdf(title, url) {
     const promptText = `Summarize and explain key points from "${title}" (${url}).`;
     const form = document.getElementById("ai-form");
-    const input =
-      form?.querySelector('input[type="text"], textarea') ||
+    const input = form?.querySelector('input[type="text"], textarea') ||
       document.querySelector('#ai-input, textarea[name*="prompt"], input[placeholder*="Ask"]');
     if (input) {
       input.value = promptText;
@@ -1441,31 +1382,48 @@
     }
   }
 
-  function resolvePdfUrl(row, label) {
-    const dataUrl = row.dataset.pdfUrl;
-    if (dataUrl) return dataUrl;
-    const anchor = row.querySelector('a[href*=".pdf" i], a[href*="/pdfs/" i]');
-    if (anchor && anchor.href) return anchor.href;
-    const clean = label.replace(/^\/+/, "");
-    return clean.startsWith("pdfs/") ? "/" + clean : "/pdfs/" + clean;
+  function ensureAlFazlTab() {
+    document.querySelectorAll('[data-alislam-menu="1"], [data-alfadl-menu="1"]').forEach((el) => el.remove());
+    const nav = Array.from(document.querySelectorAll("nav, header .nav, header ul, .menu, .nav-links"))
+      .find((n) => n.textContent && n.textContent.includes("Library"));
+    if (!nav || nav.querySelector('[data-alfazl-tab="1"]')) return;
+
+    const existing = Array.from(nav.querySelectorAll("a, button")).find((el) =>
+      /^(al-?islam|al-?fadl|al-?fazl)$/i.test((el.textContent || "").trim())
+    );
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = "Al-Fazl";
+    btn.className = existing?.className || nav.querySelector("button, a")?.className || "";
+    btn.dataset.alfazlTab = "1";
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      const sec = document.getElementById("alfazl-section");
+      sec?.classList.add("active");
+      sec?.scrollIntoView({ behavior: "smooth", block: "start" });
+      renderUploads();
+    });
+    if (existing) existing.replaceWith(btn);
+    else if (nav.tagName === "UL") {
+      const li = document.createElement("li"); li.dataset.alfazlTab = "1"; li.appendChild(btn); nav.appendChild(li);
+    } else nav.appendChild(btn);
   }
 
   function enhancePdfRows() {
-    const libraryBox = findSectionContainer(/pdf library|library/i) || document;
-    const candidates = Array.from(libraryBox.querySelectorAll("li, tr, .pdf-item, .library-row, div"))
-      .filter((el) => {
-        if (el.dataset.pdfEnhanced === "1") return false;
-        const txt = (el.textContent || "").trim();
-        if (!/\.pdf\b/i.test(txt)) return false;
-        const childPdfMatches = Array.from(el.children).filter((c) => /\.pdf\b/i.test(c.textContent || "")).length;
-        return childPdfMatches === 0;
-      });
+    const box = findSectionContainer(/pdf library|library/i) || document;
+    const rows = Array.from(box.querySelectorAll("li, tr, .pdf-item, .library-row, div")).filter((el) => {
+      if (el.dataset.pdfEnhanced === "1" || el.closest("#alislam-pdf-modal, #alfazl-section")) return false;
+      const txt = (el.textContent || "").trim();
+      if (!/\.pdf\b/i.test(txt)) return false;
+      return !Array.from(el.children).some((c) => /\.pdf\b/i.test(c.textContent || ""));
+    });
 
-    for (const row of candidates) {
-      const text = (row.textContent || "").trim();
-      const match = text.match(/([^\n\r]+?\.pdf)/i);
-      const title = row.dataset.pdfTitle || (match ? match[1].trim() : text.split("\n")[0].trim());
-      const url = resolvePdfUrl(row, title);
+    for (const row of rows) {
+      const match = (row.textContent || "").match(/([^\n\r]+?\.pdf)/i);
+      const title = row.dataset.pdfTitle || (match ? match[1].trim() : "Document.pdf");
+      const anchor = row.querySelector('a[href*=".pdf" i], a[href*="/pdfs/" i]');
+      const clean = title.replace(/^\/+/, "");
+      const url = row.dataset.pdfUrl || anchor?.href || (clean.startsWith("pdfs/") ? "/" + clean : "/pdfs/" + clean);
 
       const actions = document.createElement("span");
       actions.className = "alislam-pdf-actions";
@@ -1474,42 +1432,19 @@
       watchBtn.type = "button";
       watchBtn.className = "alislam-btn alislam-btn-view";
       watchBtn.textContent = "Watch PDF";
-      watchBtn.addEventListener("click", (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        openPdfViewer(title, url);
-      });
+      watchBtn.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); openPdfViewer(title, url); });
 
       const aiBtn = document.createElement("button");
       aiBtn.type = "button";
       aiBtn.className = "alislam-btn alislam-btn-ai";
       aiBtn.textContent = "Ask AI";
-      aiBtn.addEventListener("click", (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        askAiAboutPdf(title, url);
-      });
+      aiBtn.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); askAiAboutPdf(title, url); });
 
       actions.appendChild(watchBtn);
       actions.appendChild(aiBtn);
       row.dataset.pdfEnhanced = "1";
       row.appendChild(actions);
     }
-  }
-
-  function addPdfBookToLibrary(title, fileName, url) {
-    const libraryList = getLibraryList() || document.body;
-    const row = document.createElement("div");
-    row.className = "library-row";
-    row.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #e6ece8;";
-    row.dataset.pdfTitle = title;
-    row.dataset.pdfUrl = url;
-
-    const label = document.createElement("span");
-    label.textContent = fileName.toLowerCase().endsWith(".pdf") ? title : `${title}.pdf`;
-    row.appendChild(label);
-    libraryList.prepend(row);
-    enhancePdfRows();
   }
 
   function renderUploads() {
@@ -1534,57 +1469,31 @@
       del.className = "alislam-btn alislam-btn-view";
       del.textContent = "Remove";
       del.addEventListener("click", () => {
-        const next = loadUploads().filter((_, i) => i !== idx);
-        saveUploads(next);
+        saveUploads(loadUploads().filter((_, i) => i !== idx));
         renderUploads();
       });
-      li.appendChild(span);
-      li.appendChild(del);
-      list.appendChild(li);
+      li.appendChild(span); li.appendChild(del); list.appendChild(li);
     });
   }
 
-  function showAlFazlSection() {
-    const sec = document.getElementById("alfazl-section");
-    if (!sec) return;
-    sec.classList.add("active");
-    sec.scrollIntoView({ behavior: "smooth", block: "start" });
-    renderUploads();
+  function runAll() {
+    if (isApplying) return;
+    isApplying = true;
+    observer?.disconnect();
+    try {
+      ensureAlFazlTab();
+      enhancePdfRows();
+    } finally {
+      isApplying = false;
+      if (observer && document.body) {
+        observer.observe(document.body, { childList: true, subtree: true });
+      }
+    }
   }
 
-  function ensureAlFazlTab() {
-    document.querySelectorAll('[data-alislam-menu="1"], [data-alfadl-menu="1"]').forEach((el) => el.remove());
-
-    const navs = Array.from(document.querySelectorAll("nav, header .nav, header ul, .menu, .nav-links"));
-    for (const nav of navs) {
-      if (!nav.textContent || !nav.textContent.includes("Library")) continue;
-      const existing = Array.from(nav.querySelectorAll("a, button")).find((el) =>
-        /^(al-?islam|al-?fadl|al-?fazl)$/i.test((el.textContent || "").trim())
-      );
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.textContent = "Al-Fazl";
-      btn.className = existing?.className || nav.querySelector("button, a")?.className || "";
-      btn.dataset.alfazlTab = "1";
-      btn.addEventListener("click", (e) => {
-        e.preventDefault();
-        showAlFazlSection();
-      });
-      if (existing) {
-        existing.replaceWith(btn);
-        return;
-      }
-      if (nav.querySelector('[data-alfazl-tab="1"]')) return;
-      if (nav.tagName === "UL") {
-        const li = document.createElement("li");
-        li.dataset.alfazlTab = "1";
-        li.appendChild(btn);
-        nav.appendChild(li);
-      } else {
-        nav.appendChild(btn);
-      }
-      return;
-    }
+  function scheduleRun() {
+    if (rafId) return;
+    rafId = requestAnimationFrame(() => { rafId = 0; runAll(); });
   }
 
   document.getElementById("alfazl-upload-form")?.addEventListener("submit", (e) => {
@@ -1593,32 +1502,31 @@
     const fileInput = document.getElementById("alfazl-file-input");
     const files = Array.from(fileInput?.files || []);
     const customTitle = (titleInput?.value || "").trim();
+    const items = loadUploads();
 
-    if (!files.length) {
-      if (!customTitle) return;
-      const items = loadUploads();
+    if (!files.length && customTitle) {
       items.unshift({ title: customTitle, fileName: "note", savedAt: Date.now() });
-      saveUploads(items);
-      renderUploads();
     } else {
-      const items = loadUploads();
+      const libList = getLibraryList();
       for (const f of files) {
         const title = customTitle || f.name;
-        if (f.name.toLowerCase().endsWith(".pdf")) {
-          const url = URL.createObjectURL(f);
-          blobUrls.set(title, url);
-          addPdfBookToLibrary(title, f.name, url);
-          const libSec = findSectionContainer(/pdf library|library/i);
-          libSec?.scrollIntoView({ behavior: "smooth", block: "start" });
+        if (f.name.toLowerCase().endsWith(".pdf") && libList) {
+          const row = document.createElement("div");
+          row.className = "library-row";
+          row.dataset.pdfTitle = title;
+          row.dataset.pdfUrl = URL.createObjectURL(f);
+          row.textContent = title;
+          libList.prepend(row);
         } else {
           items.unshift({ title, fileName: f.name, savedAt: Date.now() });
         }
       }
-      saveUploads(items);
-      renderUploads();
     }
+    saveUploads(items);
     if (titleInput) titleInput.value = "";
     if (fileInput) fileInput.value = "";
+    renderUploads();
+    scheduleRun();
   });
 
   document.getElementById("alislam-modal-close")?.addEventListener("click", closePdfViewer);
@@ -1626,19 +1534,10 @@
     if (e.target.id === "alislam-pdf-modal") closePdfViewer();
   });
 
-  function runAll() {
-    ensureAlFazlTab();
-    isolateBooksToLibrary();
-    enhancePdfRows();
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", runAll);
-  } else {
-    runAll();
-  }
+  observer = new MutationObserver(scheduleRun);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", runAll, { once: true });
+  else runAll();
   renderUploads();
-  new MutationObserver(runAll).observe(document.body, { childList: true, subtree: true });
 })();
 </script>
 <!-- ALISLAM_PDF_AI_MENU_PATCH_END -->
