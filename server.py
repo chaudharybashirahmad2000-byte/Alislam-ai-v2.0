@@ -694,6 +694,56 @@ def set_friday_sermon_youtube(date_str: str, payload: Dict[str, Any]):
     except Exception:
         pass
     return {"date": date_str, "youtube_id": yt_id, "saved": True}
+
+@app.get("/api/friday-sermons/full-youtube/{date_str}")
+def full_friday_sermon_youtube(date_str: str, title: str = "", skip: str = "", offset: int = 0):
+    videos_map = _load_sermon_videos_map() if "_load_sermon_videos_map" in globals() else {}
+    skip_set = {x.strip() for x in (skip or "").split(",") if x.strip()}
+    entry = videos_map.get(date_str) or {}
+    if isinstance(entry, str):
+        entry = {"youtube_url": entry}
+    cached_id = _extract_yt_id(str(entry.get("youtube_id") or entry.get("youtube_url") or entry.get("video_url") or "")) if "_extract_yt_id" in globals() else ""
+
+    clean_title = (title or "").strip()
+    queries = [
+        f'"{clean_title}" "Friday Sermon" MTA International' if clean_title else f"Friday Sermon {date_str} MTA International",
+        f"Hazrat Khalifatul Masih V Friday Sermon {date_str} full MTA",
+        f"{clean_title} Friday Sermon {date_str} MTA".strip(),
+    ]
+
+    candidates = []
+    if cached_id and cached_id not in skip_set:
+        candidates.append(cached_id)
+
+    for q in queries:
+        try:
+            found = _search_yt_candidates(q) if "_search_yt_candidates" in globals() else []
+        except Exception:
+            found = []
+        for cid in found:
+            if cid and cid not in skip_set and cid not in candidates:
+                candidates.append(cid)
+
+    chosen = ""
+    if candidates:
+        idx = max(0, int(offset)) % len(candidates)
+        chosen = candidates[idx]
+
+    search_q = quote_plus(f"{clean_title} Friday Sermon {date_str} MTA International full".strip())
+    watch_url = f"https://www.youtube.com/watch?v={chosen}" if chosen else f"https://www.youtube.com/results?search_query={search_q}&sp=EgIQAQ%253D%253D"
+    embed_url = (
+        f"https://www.youtube-nocookie.com/embed/{chosen}?rel=0&autoplay=1&mute=1"
+        if chosen
+        else f"https://www.youtube-nocookie.com/embed?listType=search&list={search_q}&rel=0&autoplay=1&mute=1"
+    )
+    return {
+        "date": date_str,
+        "youtube_id": chosen,
+        "watch_url": watch_url,
+        "embed_url": embed_url,
+        "count": len(candidates),
+    }
+
 if __name__ == "__main__":
     import uvicorn
 

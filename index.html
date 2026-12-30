@@ -858,57 +858,36 @@
 
         const title = data.title || data.date;
         const skippedIds = new Set();
-        const parseId = (v) => {
-          if (!v) return "";
-          const s = String(v).trim();
-          if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
-          return (typeof extractYouTubeId === "function" ? extractYouTubeId(s) : "") ||
-            ((s.match(/(?:v=|\/embed\/|youtu\.be\/|\/shorts\/)([A-Za-z0-9_-]{11})/) || [])[1] || "");
-        };
+        let offset = 0;
+        const searchQuery = encodeURIComponent(`${title} Friday Sermon ${dateStr} MTA International full`);
+        let watchUrl = `https://www.youtube.com/results?search_query=${searchQuery}&sp=EgIQAQ%253D%253D`;
+        let embedUrl = `https://www.youtube-nocookie.com/embed?listType=search&list=${searchQuery}&rel=0&autoplay=1&mute=1`;
+        let ytId = "";
 
-        let ytId = parseId(data.youtube_id || data.youtube_url || data.video_url || "");
-        const fallbackQuery = encodeURIComponent(`${title} Friday Sermon ${dateStr} MTA International`);
-        let embedUrl = ytId
-          ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?rel=0&autoplay=1&mute=1`
-          : `https://www.youtube-nocookie.com/embed?listType=search&list=${fallbackQuery}&rel=0&autoplay=1&mute=1`;
-
-        async function resolveNextId() {
+        async function resolveFullSermon() {
           const ctrl = new AbortController();
-          const t = setTimeout(() => ctrl.abort(), 4500);
+          const t = setTimeout(() => ctrl.abort(), 5500);
           try {
             const skipParam = Array.from(skippedIds).join(",");
-            const rRes = await fetch(
-              `/api/friday-sermons/resolve-youtube/${encodeURIComponent(dateStr)}?title=${encodeURIComponent(title)}&skip=${encodeURIComponent(skipParam)}`,
-              { credentials: "include", signal: ctrl.signal }
-            );
-            if (!rRes.ok) return { id: "", url: "" };
-            const rData = await rRes.json();
-            return {
-              id: parseId(rData && rData.youtube_id),
-              url: (rData && (rData.embed_url || rData.search_embed_url)) || ""
-            };
-          } catch {
-            return { id: "", url: "" };
-          } finally {
+            const url = `/api/friday-sermons/full-youtube/${encodeURIComponent(dateStr)}?title=${encodeURIComponent(title)}&skip=${encodeURIComponent(skipParam)}&offset=${offset}`;
+            const rRes = await fetch(url, { credentials: "include", signal: ctrl.signal });
+            if (rRes.ok) {
+              const rData = await rRes.json();
+              ytId = (rData && rData.youtube_id) || "";
+              if (rData && rData.watch_url) watchUrl = rData.watch_url;
+              if (rData && rData.embed_url) embedUrl = rData.embed_url;
+            }
+          } catch {} finally {
             clearTimeout(t);
           }
         }
 
-        if (!ytId) {
-          const resolved = await resolveNextId();
-          if (resolved.id) {
-            ytId = resolved.id;
-            data.youtube_id = ytId;
-            embedUrl = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?rel=0&autoplay=1&mute=1`;
-          } else if (resolved.url) {
-            embedUrl = resolved.url;
-          }
-        }
+        await resolveFullSermon();
 
         const fullText = data.text || "";
         const summaryText = fullText.slice(0, 1400) + (fullText.length > 1400 ? "..." : "");
-        const makeEmbed = (url) =>
-          `<iframe id="sermon-yt-frame" src="${escapeHtml(url)}" title="${escapeHtml(title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
+        const makeEmbed = (src) =>
+          `<iframe id="sermon-yt-frame" src="${escapeHtml(src)}" title="${escapeHtml(title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
 
         reader.innerHTML = `
           <div class="sermon-stage">
@@ -922,8 +901,7 @@
               <div class="sermon-actions">
                 <button id="toggle-yt-player" class="action-btn primary" type="button">${showPlayer ? "Hide Video" : "Video"}</button>
                 <button id="next-yt-match" class="action-btn" type="button">Next Match</button>
-                <input id="sermon-yt-input" type="text" placeholder="YouTube ID or URL" value="${escapeHtml(ytId || "")}" style="padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;width:165px;" />
-                <button id="save-yt-id" class="action-btn" type="button">Save ID</button>
+                <a id="sermon-yt-link" class="action-btn" href="${escapeHtml(watchUrl)}" target="_blank" rel="noopener">YouTube Link</a>
               </div>
               <div class="sermon-actions">
                 <button id="sermon-reader-ask-ai" class="action-btn" type="button">Ask AI</button>
@@ -938,41 +916,24 @@
           </div>
         `;
 
-        const applyVideo = (id, url) => {
-          ytId = id || "";
-          data.youtube_id = ytId;
-          embedUrl = ytId
-            ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?rel=0&autoplay=1&mute=1`
-            : (url || `https://www.youtube-nocookie.com/embed?listType=search&list=${fallbackQuery}&rel=0&autoplay=1&mute=1`);
-          const inp = document.getElementById("sermon-yt-input");
-          if (inp) inp.value = ytId;
+        const syncPlayer = () => {
           const wrap = document.getElementById("sermon-yt-wrap");
           if (wrap) wrap.innerHTML = makeEmbed(embedUrl);
+          const link = document.getElementById("sermon-yt-link");
+          if (link) link.setAttribute("href", watchUrl);
         };
 
-        document.getElementById("next-yt-match")?.addEventListener("click", async () => {
+        const cycleMatch = async () => {
           if (ytId) skippedIds.add(ytId);
+          offset += 1;
           const btn = document.getElementById("next-yt-match");
           if (btn) btn.textContent = "Searching...";
-          const next = await resolveNextId();
-          applyVideo(next.id, next.url);
+          await resolveFullSermon();
+          syncPlayer();
           if (btn) btn.textContent = "Next Match";
-        });
+        };
 
-        document.getElementById("save-yt-id")?.addEventListener("click", async () => {
-          const inp = document.getElementById("sermon-yt-input");
-          const parsed = parseId(inp?.value || "");
-          if (!parsed) return;
-          applyVideo(parsed, "");
-          try {
-            await fetch(`/api/friday-sermons/set-youtube/${encodeURIComponent(dateStr)}`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              credentials: "include",
-              body: JSON.stringify({ youtube_id: parsed }),
-            });
-          } catch {}
-        });
+        document.getElementById("next-yt-match")?.addEventListener("click", cycleMatch);
 
         document.getElementById("toggle-yt-player")?.addEventListener("click", () => {
           const wrap = document.getElementById("sermon-yt-wrap");
@@ -1000,7 +961,7 @@
           if (input) { input.value = `Summarize and explain Friday Sermon (${data.date} - ${title}).`; input.focus(); }
         });
         document.getElementById("sermon-share-btn")?.addEventListener("click", async () => {
-          try { await navigator.clipboard.writeText(window.location.href); } catch {}
+          try { await navigator.clipboard.writeText(watchUrl); } catch {}
         });
       } catch (err) {
         reader.innerHTML = `<p style="color:#7f1d1d;">Could not load sermon ${escapeHtml(dateStr)}: ${escapeHtml(err.message)}</p>`;
