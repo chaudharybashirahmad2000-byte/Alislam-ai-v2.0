@@ -21,6 +21,7 @@ PDFS_DIR = BASE_DIR / "pdfs"
 SURAHS_DIR = PDFS_DIR / "surahs"
 STATIC_DIR = BASE_DIR / "static"
 INDEX_FILE = BASE_DIR / "index.html"
+CATALOG_FILE = BASE_DIR / "catalog.json"
 DB_PATH = Path(os.environ.get("CHAT_DB_PATH", str(BASE_DIR / "chat_history.db")))
 
 SESSION_COOKIE = "alislam_sid"
@@ -108,13 +109,13 @@ async def lifespan(app: FastAPI):
             await client.aclose()
 
 
-app = FastAPI(title="Al Islam Archive HUD", lifespan=lifespan, docs_url=None, redoc_url=None)
+app = FastAPI(title="Al Islam Library", lifespan=lifespan, docs_url=None, redoc_url=None)
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
     allow_credentials=True,
-    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+    allow_methods=["GET", "HEAD", "POST", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
 
@@ -136,17 +137,27 @@ def _load_surah_json(num: int) -> Dict[str, Any]:
     return data
 
 
-@app.get("/healthz")
+@app.api_route("/healthz", methods=["GET", "HEAD"])
 async def healthz() -> Dict[str, Any]:
     count = len(list(SURAHS_DIR.glob("surah_*.json"))) if SURAHS_DIR.is_dir() else 0
     return {"ok": True, "surahs_available": count}
 
 
-@app.get("/")
+@app.api_route("/", methods=["GET", "HEAD"])
 async def serve_index() -> FileResponse:
     if not INDEX_FILE.is_file():
         raise HTTPException(status_code=404, detail="index.html not found")
     return FileResponse(INDEX_FILE, media_type="text/html; charset=utf-8")
+
+
+@app.get("/catalog.json")
+async def serve_catalog_json() -> JSONResponse:
+    if CATALOG_FILE.is_file():
+        try:
+            return JSONResponse(content=json.loads(CATALOG_FILE.read_text(encoding="utf-8-sig")))
+        except Exception:
+            pass
+    return JSONResponse(content={"files": []})
 
 
 @app.get("/pdfs/surahs/surah_{num:03d}.json")
@@ -162,21 +173,65 @@ async def list_surahs() -> Dict[str, Any]:
             continue
         try:
             raw = _load_surah_json(n)
-            editions = raw.get("data") if isinstance(raw, dict) else None
-            first = editions[0] if isinstance(editions, list) and editions else (raw.get("data") or {})
+            data = raw.get("data") if isinstance(raw, dict) else None
+            first = data[0] if isinstance(data, list) and data else (data if isinstance(data, dict) else {})
             items.append(
                 {
                     "number": n,
                     "name": first.get("name", f"Surah {n}"),
                     "englishName": first.get("englishName", f"Surah {n}"),
-                    "englishNameTranslation": first.get("englishNameTranslation", ""),
-                    "numberOfAyahs": first.get("numberOfAyahs", 0),
-                    "revelationType": first.get("revelationType", ""),
+                    "numberOfAyahs": first.get("numberOfAyahs", len(first.get("ayahs", []) or [])),
                 }
             )
         except Exception:
             items.append({"number": n, "englishName": f"Surah {n}"})
     return {"count": len(items), "surahs": items}
+
+
+@app.get("/api/catalog")
+async def catalog() -> Dict[str, Any]:
+    files: List[Dict[str, Any]] = []
+    seen = set()
+
+    if PDFS_DIR.is_dir():
+        for p in sorted(PDFS_DIR.rglob("*")):
+            if not p.is_file() or p.suffix.lower() != ".pdf":
+                continue
+            rel = p.relative_to(PDFS_DIR).as_posix()
+            seen.add(rel.lower())
+            files.append({"name": rel, "size": p.stat().st_size, "exists": True})
+
+    if CATALOG_FILE.is_file():
+        try:
+            raw = json.loads(CATALOG_FILE.read_text(encoding="utf-8-sig"))
+            entries = raw.get("files") if isinstance(raw, dict) else (raw if isinstance(raw, list) else [])
+            for entry in entries:
+                name = entry.get("name") if isinstance(entry, dict) else str(entry)
+                if not name or not name.lower().endswith(".pdf"):
+                    continue
+                clean = name.lstrip("./")
+                if clean.lower() in seen:
+                    continue
+                seen.add(clean.lower())
+                files.append({"name": clean, "size": entry.get("size", 0) if isinstance(entry, dict) else 0, "exists": False})
+        except Exception:
+            pass
+
+    return {"count": len(files), "files": files}
+
+
+@app.get("/api/audit")
+async def audit_sha256() -> Dict[str, Any]:
+    hashes: Dict[str, str] = {}
+    if PDFS_DIR.is_dir():
+        for p in sorted(PDFS_DIR.rglob("*.pdf")):
+            h = hashlib.sha256()
+            with p.open("rb") as fh:
+                for chunk in iter(lambda: fh.read(65536), b""):
+                    h.update(chunk)
+            hashes[p.relative_to(PDFS_DIR).as_posix()] = h.hexdigest()
+    surah_count = len(list(SURAHS_DIR.glob("surah_*.json"))) if SURAHS_DIR.is_dir() else 0
+    return {"surah_json_count": surah_count, "pdfs": hashes}
 
 
 @app.get("/pdfs/{filename:path}")
