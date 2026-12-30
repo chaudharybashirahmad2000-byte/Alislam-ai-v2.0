@@ -4,6 +4,7 @@ import json
 import os
 import re
 import urllib.request
+import urllib.parse
 import secrets
 import sqlite3
 import time
@@ -548,26 +549,18 @@ async def chat_stream(req: ChatRequest, request: Request, response: Response) ->
 
 
 
-@app.get("/api/friday-sermons/resolve-youtube/{date_str}")
-def resolve_friday_sermon_youtube(date_str: str, title: str = ""):
-    videos_map = _load_sermon_videos_map()
-    entry = videos_map.get(date_str) or {}
-    if isinstance(entry, str):
-        entry = {"youtube_url": entry}
-    raw_id = str(entry.get("youtube_id") or entry.get("youtube_url") or entry.get("video_url") or "").strip()
-    m = re.search(r"(?:v=|/embed/|youtu\.be/)([A-Za-z0-9_-]{11})", raw_id)
-    yt_id = raw_id if re.fullmatch(r"[A-Za-z0-9_-]{11}", raw_id) else (m.group(1) if m else "")
-    query = f"{title} Friday Sermon {date_str} MTA International".strip()
-    fallback_embed = f"https://www.youtube-nocookie.com/embed?listType=search&list={quote_plus(query)}&rel=0&autoplay=1&mute=1"
+def _is_embeddable_yt(video_id: str) -> bool:
+    if not re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id or ""):
+        return False
+    oembed_url = "https://www.youtube.com/oembed?url=" + urllib.parse.quote(f"https://www.youtube.com/watch?v={video_id}", safe="") + "&format=json"
+    try:
+        req = urllib.request.Request(oembed_url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=4) as resp:
+            return resp.status == 200
+    except Exception:
+        return False
 
-    if yt_id:
-        return {
-            "date": date_str,
-            "youtube_id": yt_id,
-            "embed_url": f"https://www.youtube-nocookie.com/embed/{yt_id}?rel=0&autoplay=1&mute=1",
-            "source": "cache",
-        }
-
+def _search_yt_candidates(query: str) -> list:
     search_url = f"https://www.youtube.com/results?search_query={quote_plus(query)}"
     try:
         req = urllib.request.Request(
@@ -577,26 +570,68 @@ def resolve_friday_sermon_youtube(date_str: str, title: str = ""):
                 "Accept-Language": "en-US,en;q=0.9",
             },
         )
-        with urllib.request.urlopen(req, timeout=5) as resp:
+        with urllib.request.urlopen(req, timeout=6) as resp:
             html = resp.read().decode("utf-8", errors="ignore")
-        ids = re.findall(r'"videoId":"([A-Za-z0-9_-]{11})"', html)
-        for cand in ids:
-            if cand:
-                videos_map[date_str] = {"youtube_id": cand}
-                try:
-                    SERMON_VIDEOS_FILE.write_text(json.dumps(videos_map, indent=2), encoding="utf-8")
-                except Exception:
-                    pass
+        seen = []
+        for cand in re.findall(r'"videoId":"([A-Za-z0-9_-]{11})"', html):
+            if cand not in seen:
+                seen.append(cand)
+        return seen[:12]
+    except Exception:
+        return []
+
+@app.get("/api/friday-sermons/resolve-youtube/{date_str}")
+def resolve_friday_sermon_youtube(date_str: str, title: str = "", skip: str = ""):
+    videos_map = _load_sermon_videos_map()
+    skip_set = {x.strip() for x in skip.split(",") if x.strip()}
+    entry = videos_map.get(date_str) or {}
+    if isinstance(entry, str):
+        entry = {"youtube_url": entry}
+    raw_id = str(entry.get("youtube_id") or entry.get("youtube_url") or entry.get("video_url") or "").strip()
+    m = re.search(r"(?:v=|/embed/|youtu\.be/)([A-Za-z0-9_-]{11})", raw_id)
+    cached_id = raw_id if re.fullmatch(r"[A-Za-z0-9_-]{11}", raw_id) else (m.group(1) if m else "")
+
+    if cached_id and cached_id not in skip_set and _is_embeddable_yt(cached_id):
+        return {
+            "date": date_str,
+            "youtube_id": cached_id,
+            "embed_url": f"https://www.youtube-nocookie.com/embed/{cached_id}?rel=0&autoplay=1&mute=1",
+            "source": "cache",
+        }
+
+    queries = [
+        f"{title} Friday Sermon {date_str} MTA International".strip(),
+        f"Friday Sermon {date_str} Hazrat Khalifatul Masih V MTA".strip(),
+        f"{title} MTA".strip(),
+    ]
+    for q in queries:
+        for cand in _search_yt_candidates(q):
+            if cand in skip_set:
+                continue
+            if _is_embeddable_yt(cand):
                 return {
                     "date": date_str,
                     "youtube_id": cand,
                     "embed_url": f"https://www.youtube-nocookie.com/embed/{cand}?rel=0&autoplay=1&mute=1",
-                    "source": "youtube_search",
+                    "source": "oembed_search",
                 }
+
+    return {"date": date_str, "youtube_id": "", "embed_url": "", "source": "none"}
+
+@app.post("/api/friday-sermons/set-youtube/{date_str}")
+def set_friday_sermon_youtube(date_str: str, payload: Dict[str, Any]):
+    raw = str((payload or {}).get("youtube_id") or "").strip()
+    m = re.search(r"(?:v=|/embed/|youtu\.be/)([A-Za-z0-9_-]{11})", raw)
+    yt_id = raw if re.fullmatch(r"[A-Za-z0-9_-]{11}", raw) else (m.group(1) if m else "")
+    if not yt_id:
+        raise HTTPException(status_code=400, detail="Invalid YouTube video ID")
+    videos_map = _load_sermon_videos_map()
+    videos_map[date_str] = {"youtube_id": yt_id}
+    try:
+        SERMON_VIDEOS_FILE.write_text(json.dumps(videos_map, indent=2), encoding="utf-8")
     except Exception:
         pass
-
-    return {"date": date_str, "youtube_id": "", "embed_url": fallback_embed, "source": "embed_search"}
+    return {"date": date_str, "youtube_id": yt_id, "saved": True}
 if __name__ == "__main__":
     import uvicorn
 
