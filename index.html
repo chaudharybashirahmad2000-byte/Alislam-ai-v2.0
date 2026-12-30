@@ -3,16 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Al Islam Archive HUD</title>
+  <title>Al Islam • Library</title>
   <style>
     :root {
-      --bg: #0b1110;
-      --panel: #121c1a;
-      --panel-2: #182623;
-      --text: #eef5f2;
-      --muted: #9bb0a8;
-      --accent: #22c55e;
-      --border: #273b36;
+      --green: #1f5c28;
+      --green-dark: #16441d;
+      --green-soft: #2e7d32;
+      --bg: #f4f7f4;
+      --card: #ffffff;
+      --text: #142016;
+      --muted: #526355;
+      --border: #d7e2d8;
     }
     * { box-sizing: border-box; }
     body {
@@ -20,256 +21,733 @@
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
-      display: grid;
-      grid-template-columns: 300px 1fr 360px;
-      height: 100vh;
     }
-    aside, main, section { overflow-y: auto; padding: 14px; border-right: 1px solid var(--border); }
-    section { border-right: none; display: flex; flex-direction: column; }
-    input, button {
-      background: var(--panel-2);
+    header {
+      background: var(--green);
+      color: #fff;
+      padding: 14px 18px;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+    .topbar {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand { font-size: 20px; font-weight: 700; letter-spacing: 0.2px; }
+    .nav-group { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; max-width: 1180px; margin-inline: auto; }
+    .nav-btn {
+      background: var(--green-soft);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .nav-btn.active, .nav-btn.white { background: #fff; color: var(--green-dark); }
+    .menu-btn {
+      background: #fff;
+      color: var(--green-dark);
+      border: none;
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .search-wrap {
+      max-width: 1180px;
+      margin: 12px auto 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .search-input {
+      width: 100%;
+      padding: 13px 15px;
+      border-radius: 10px;
+      border: none;
+      font-size: 16px;
+      background: #fff;
       color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 10px;
-      font-size: 14px;
     }
-    button { cursor: pointer; }
-    button.primary { background: var(--accent); color: #06210f; font-weight: 600; border: none; }
-    .surah-item {
-      padding: 8px 10px;
-      border-radius: 8px;
+    .search-submit {
+      align-self: flex-start;
+      background: #3d8b40;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .container { max-width: 1180px; margin: 18px auto; padding: 0 16px 96px; }
+    .hero {
+      background: linear-gradient(135deg, var(--green), var(--green-dark));
+      color: #fff;
+      border-radius: 18px;
+      padding: 26px 24px;
+      margin-bottom: 18px;
+    }
+    .hero h1 { margin: 0 0 8px; font-size: 32px; line-height: 1.1; }
+    .hero p { margin: 0; color: #e2efe3; font-size: 16px; }
+    .section-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 14px;
+    }
+    .section-row {
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+      flex-wrap: wrap;
+      cursor: pointer;
+    }
+    .section-row h2 { margin: 0; color: var(--green-dark); font-size: 24px; }
+    .section-row span { color: var(--muted); font-size: 15px; }
+    .grid-reader {
+      display: grid;
+      grid-template-columns: 290px 1fr;
+      gap: 16px;
+      margin-top: 14px;
+    }
+    .surah-list {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      max-height: 70vh;
+      overflow-y: auto;
+    }
+    .surah-btn {
+      width: 100%;
+      text-align: left;
+      background: #f8fbf8;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
       margin-bottom: 6px;
-      background: var(--panel);
       cursor: pointer;
       display: flex;
       justify-content: space-between;
-      align-items: center;
+      color: var(--text);
     }
-    .surah-item:hover, .surah-item.active { outline: 1px solid var(--accent); }
-    .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
-    .arabic { font-size: 24px; line-height: 2; direction: rtl; text-align: right; }
-    .translation { color: var(--muted); margin: 4px 0 14px; }
-    .error-box {
-      border: 1px solid #7f1d1d;
-      background: #2a1215;
-      color: #fecaca;
-      padding: 12px 14px;
+    .surah-btn.active {
+      background: var(--green);
+      color: #fff;
+      border-color: var(--green);
+    }
+    .reader-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      min-height: 55vh;
+    }
+    .mode-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+    .mode-btn {
+      border: 1px solid var(--green);
+      background: #fff;
+      color: var(--green-dark);
+      border-radius: 9px;
+      padding: 8px 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .mode-btn.active { background: var(--green); color: #fff; }
+    .ayah-ar { font-size: 25px; line-height: 2.05; direction: rtl; text-align: right; color: var(--text); }
+    .ayah-en { color: var(--muted); margin: 4px 0 14px; border-bottom: 1px solid #eef3ee; padding-bottom: 10px; }
+    .pdf-list a {
+      display: block;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
       border-radius: 10px;
+      margin-bottom: 8px;
+      color: var(--green-dark);
+      text-decoration: none;
+      font-weight: 600;
+      background: #f9fcf9;
     }
-    .chat-log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
-    .msg { padding: 10px; border-radius: 10px; white-space: pre-wrap; font-size: 14px; }
-    .msg.user { background: #1c332b; align-self: flex-end; max-width: 90%; }
-    .msg.assistant { background: var(--panel); align-self: flex-start; max-width: 95%; }
-    .chat-form { display: flex; gap: 8px; }
-    .chat-form input { flex: 1; }
-    @media (max-width: 960px) {
-      body { grid-template-columns: 1fr; height: auto; }
-      aside, main, section { border-right: none; border-bottom: 1px solid var(--border); max-height: 70vh; }
+    .fab-ai {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      background: var(--green-dark);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 14px 20px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+      z-index: 50;
+    }
+    .drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: min(460px, 100vw);
+      height: 100vh;
+      background: #141916;
+      color: #eef3ef;
+      border-left: 1px solid #2b3830;
+      box-shadow: -10px 0 30px rgba(0, 0, 0, 0.35);
+      display: none;
+      flex-direction: column;
+      z-index: 60;
+    }
+    .drawer.open { display: flex; }
+    .drawer-head {
+      background: #1b221e;
+      color: #fff;
+      padding: 14px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #2b3830;
+    }
+    .drawer-log { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+    .bubble { padding: 12px 14px; border-radius: 12px; font-size: 14px; line-height: 1.55; }
+    .bubble.user {
+      background: var(--green-soft);
+      color: #fff;
+      align-self: flex-end;
+      max-width: 88%;
+      font-weight: 500;
+    }
+    .bubble.assistant {
+      background: #1c2420;
+      color: #e8efe9;
+      align-self: stretch;
+      border: 1px solid #2c3a32;
+    }
+    .bubble.assistant p { margin: 0 0 10px; }
+    .bubble.assistant p:last-child { margin-bottom: 0; }
+    .bubble.assistant blockquote {
+      margin: 8px 0 12px;
+      padding: 8px 12px;
+      border-left: 3px solid #4ade80;
+      background: #131916;
+      color: #dce8df;
+      border-radius: 0 8px 8px 0;
+    }
+    .bubble.assistant ol, .bubble.assistant ul {
+      margin: 6px 0 12px;
+      padding-left: 22px;
+    }
+    .bubble.assistant li { margin-bottom: 5px; }
+    .bubble.assistant .ar-line {
+      direction: rtl;
+      text-align: right;
+      font-size: 23px;
+      line-height: 1.9;
+      color: #f4fbf6;
+      margin: 10px 0;
+      font-family: "Traditional Arabic", "Amiri", "Geeza Pro", serif;
+    }
+    .drawer-form {
+      display: flex;
+      gap: 8px;
+      padding: 12px;
+      border-top: 1px solid #2b3830;
+      background: #1b221e;
+    }
+    .drawer-form input {
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: 1px solid #35443b;
+      background: #121714;
+      color: #eef3ef;
+    }
+    .drawer-form button {
+      background: #3d8b40;
+      color: #fff;
+      border: none;
+      border-radius: 9px;
+      padding: 10px 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .hidden { display: none; }
+    @media (max-width: 860px) {
+      .grid-reader { grid-template-columns: 1fr; }
+      .nav-group.collapsed { display: none; }
     }
   </style>
 </head>
 <body>
-  <aside>
-    <h3>Surahs (114)</h3>
-    <input id="search" placeholder="Search Surah..." style="width:100%;margin-bottom:10px;" />
-    <div id="surah-list"></div>
-  </aside>
-
-  <main>
-    <div class="toolbar">
-      <button id="mode-json" class="primary">Surah Only (JSON)</button>
-      <button id="mode-pdf">Jump to PDF Page</button>
-      <span id="status" style="color:var(--muted);"></span>
+  <header>
+    <div class="topbar">
+      <div class="brand">Al Islam • Library</div>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <span id="status-pill" style="font-size:14px;opacity:0.95;">Ready</span>
+        <button id="menu-toggle" class="menu-btn" type="button">= Menu</button>
+      </div>
     </div>
-    <div id="reader"></div>
+
+    <nav id="nav-group" class="nav-group">
+      <button class="nav-btn active" data-tab="home" type="button">Home</button>
+      <button class="nav-btn" data-tab="quran" type="button">Quran</button>
+      <button class="nav-btn" data-tab="articles" type="button">Articles</button>
+      <button class="nav-btn" data-tab="videos" type="button">Videos</button>
+      <button class="nav-btn" data-tab="sermons" type="button">Friday Sermons</button>
+      <button class="nav-btn" data-tab="library" type="button">Library</button>
+      <button id="google-search-btn" class="nav-btn" type="button">Google Search</button>
+      <button id="audit-btn" class="nav-btn white" type="button">Audit SHA-256</button>
+    </nav>
+
+    <div class="search-wrap">
+      <input id="global-search" class="search-input" placeholder="Search Al Islam PDFs, Quran, articles, videos & sermons..." />
+      <button id="search-btn" class="search-submit" type="button">Search</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="tab-home">
+      <div class="hero">
+        <h1>Al Islam Digital Archive</h1>
+        <p>Drop PDFs into ./pdfs and verify integrity anytime.</p>
+      </div>
+
+      <div class="section-card" data-open-tab="quran">
+        <div class="section-row">
+          <h2>Holy Quran</h2>
+          <span>Arabic &amp; English editions from ./pdfs + 114 Surah JSONs</span>
+        </div>
+      </div>
+
+      <div class="section-card" data-open-tab="articles">
+        <div class="section-row">
+          <h2>Articles</h2>
+          <span>Essays, monographs &amp; historical texts</span>
+        </div>
+      </div>
+
+      <div class="section-card" data-open-tab="videos">
+        <div class="section-row">
+          <h2>Videos</h2>
+          <span>Lectures, documentaries &amp; talks</span>
+        </div>
+      </div>
+
+      <div class="section-card" data-open-tab="sermons">
+        <div class="section-row">
+          <h2>Friday Sermons</h2>
+          <span>Khutbah archives &amp; collections</span>
+        </div>
+      </div>
+
+      <div class="section-card" data-open-tab="library">
+        <div class="section-row">
+          <h2>PDF Library</h2>
+          <span>All local PDFs under ./pdfs</span>
+        </div>
+      </div>
+
+      <div id="audit-output" class="section-card hidden"></div>
+    </section>
+
+    <section id="tab-quran" class="hidden">
+      <div class="mode-bar">
+        <button id="btn-surah-json" class="mode-btn active" type="button">Surah Only (JSON)</button>
+        <button id="btn-jump-pdf" class="mode-btn" type="button">Jump to PDF Page</button>
+        <span id="surah-status" style="color:var(--muted);font-size:14px;"></span>
+      </div>
+      <div class="grid-reader">
+        <div class="surah-list">
+          <input id="surah-filter" class="search-input" style="border:1px solid var(--border);margin-bottom:10px;padding:9px 11px;" placeholder="Filter 114 Surahs..." />
+          <div id="surah-buttons"></div>
+        </div>
+        <div id="surah-reader" class="reader-box"></div>
+      </div>
+    </section>
+
+    <section id="tab-articles" class="hidden">
+      <div class="section-card">
+        <h2>Articles</h2>
+        <div id="articles-list" class="pdf-list"></div>
+      </div>
+    </section>
+
+    <section id="tab-videos" class="hidden">
+      <div class="section-card">
+        <h2>Videos</h2>
+        <div id="videos-list" class="pdf-list"></div>
+      </div>
+    </section>
+
+    <section id="tab-sermons" class="hidden">
+      <div class="section-card">
+        <h2>Friday Sermons</h2>
+        <div id="sermons-list" class="pdf-list"></div>
+      </div>
+    </section>
+
+    <section id="tab-library" class="hidden">
+      <div class="section-card">
+        <h2>PDF Library</h2>
+        <div id="library-list" class="pdf-list"></div>
+      </div>
+    </section>
   </main>
 
-  <section>
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-      <h3 style="margin:0;">My AI History</h3>
-      <button id="clear-history">Clear</button>
+  <button id="fab-ai" class="fab-ai" type="button">+ Ask AI</button>
+
+  <aside id="ai-drawer" class="drawer" aria-label="AI Assistant">
+    <div class="drawer-head">
+      <strong>My AI History</strong>
+      <div style="display:flex;gap:8px;">
+        <button id="clear-chat" class="nav-btn" style="padding:5px 10px;" type="button">Clear</button>
+        <button id="close-drawer" class="nav-btn white" style="padding:5px 10px;" type="button">✕</button>
+      </div>
     </div>
-    <div id="chat-log" class="chat-log"></div>
-    <form id="chat-form" class="chat-form">
-      <input id="chat-input" placeholder="Ask about this Surah..." required />
-      <button class="primary" type="submit">Send</button>
+    <div id="ai-log" class="drawer-log"></div>
+    <form id="ai-form" class="drawer-form">
+      <input id="ai-input" placeholder="Ask about this Surah..." required />
+      <button type="submit">Send</button>
     </form>
-  </section>
+  </aside>
 
   <script>
-    const state = { surahs: [], activeSurah: 4, mode: "json", sessionId: "default", busy: false };
+    const state = {
+      tab: "home",
+      surahMode: "json",
+      activeSurah: 3,
+      surahs: [],
+      catalog: [],
+      busy: false,
+    };
     const surahCache = new Map();
 
-    const listEl = document.getElementById("surah-list");
-    const readerEl = document.getElementById("reader");
-    const statusEl = document.getElementById("status");
-    const chatLogEl = document.getElementById("chat-log");
+    const statusPill = document.getElementById("status-pill");
+    const surahReader = document.getElementById("surah-reader");
+    const surahStatus = document.getElementById("surah-status");
+    const aiDrawer = document.getElementById("ai-drawer");
+    const aiLog = document.getElementById("ai-log");
 
-    function renderList(filter = "") {
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function formatInlineMarkdown(escapedText) {
+      return escapedText
+        .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+        .replace(/\*([^*]+)\*/g, "<em>$1</em>");
+    }
+
+    function renderAssistantMarkdown(rawText) {
+      const lines = String(rawText || "").replace(/\r\n/g, "\n").split("\n");
+      const html = [];
+      let inQuote = false;
+      let inOl = false;
+      let inUl = false;
+
+      const closeLists = () => {
+        if (inOl) { html.push("</ol>"); inOl = false; }
+        if (inUl) { html.push("</ul>"); inUl = false; }
+      };
+      const closeQuote = () => {
+        if (inQuote) { html.push("</blockquote>"); inQuote = false; }
+      };
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed) {
+          closeLists();
+          closeQuote();
+          continue;
+        }
+
+        if (/^>\s?/.test(trimmed)) {
+          closeLists();
+          if (!inQuote) { html.push("<blockquote>"); inQuote = true; }
+          html.push(`<div>${formatInlineMarkdown(escapeHtml(trimmed.replace(/^>\s?/, "")))}</div>`);
+          continue;
+        }
+        closeQuote();
+
+        if (/^\d+\.\s+/.test(trimmed)) {
+          if (inUl) { html.push("</ul>"); inUl = false; }
+          if (!inOl) { html.push("<ol>"); inOl = true; }
+          html.push(`<li>${formatInlineMarkdown(escapeHtml(trimmed.replace(/^\d+\.\s+/, "")))}</li>`);
+          continue;
+        }
+
+        if (/^[-*]\s+/.test(trimmed)) {
+          if (inOl) { html.push("</ol>"); inOl = false; }
+          if (!inUl) { html.push("<ul>"); inUl = true; }
+          html.push(`<li>${formatInlineMarkdown(escapeHtml(trimmed.replace(/^[-*]\s+/, "")))}</li>`);
+          continue;
+        }
+
+        closeLists();
+
+        const hasArabic = /[\u0600-\u06FF]/.test(trimmed);
+        if (hasArabic) {
+          const cleanedAr = trimmed.replace(/^\*\*|\*\*$/g, "");
+          html.push(`<div class="ar-line">${escapeHtml(cleanedAr)}</div>`);
+        } else {
+          html.push(`<p>${formatInlineMarkdown(escapeHtml(trimmed))}</p>`);
+        }
+      }
+
+      closeLists();
+      closeQuote();
+      return html.join("");
+    }
+
+    function setTab(tabName) {
+      state.tab = tabName;
+      document.querySelectorAll("main > section").forEach(s => s.classList.add("hidden"));
+      const target = document.getElementById(`tab-${tabName}`);
+      if (target) target.classList.remove("hidden");
+      document.querySelectorAll(".nav-btn[data-tab]").forEach(b => {
+        b.classList.toggle("active", b.dataset.tab === tabName);
+      });
+      if (tabName === "quran") {
+        state.surahMode = "json";
+        syncSurahModeButtons();
+        openSurah(state.activeSurah);
+      }
+    }
+
+    function syncSurahModeButtons() {
+      document.getElementById("btn-surah-json").classList.toggle("active", state.surahMode === "json");
+      document.getElementById("btn-jump-pdf").classList.toggle("active", state.surahMode === "pdf");
+    }
+
+    function renderSurahButtons(filter = "") {
       const q = filter.trim().toLowerCase();
-      const filtered = state.surahs.filter(s =>
+      const wrap = document.getElementById("surah-buttons");
+      const items = state.surahs.filter(s =>
         String(s.number).includes(q) ||
         (s.englishName || "").toLowerCase().includes(q) ||
         (s.name || "").toLowerCase().includes(q)
       );
-      listEl.innerHTML = filtered.map(s => `
-        <div class="surah-item ${s.number === state.activeSurah ? "active" : ""}" data-num="${s.number}">
-          <span><strong>${s.number}.</strong> ${s.englishName}</span>
-          <small style="color:var(--muted)">${s.numberOfAyahs || ""}</small>
-        </div>
+      wrap.innerHTML = items.map(s => `
+        <button class="surah-btn ${s.number === state.activeSurah ? "active" : ""}" data-num="${s.number}" type="button">
+          <span><strong>${s.number}.</strong> ${escapeHtml(s.englishName)}</span>
+          <span>${s.numberOfAyahs || ""}</span>
+        </button>
       `).join("");
-      listEl.querySelectorAll(".surah-item").forEach(el => {
-        el.addEventListener("click", () => selectSurah(Number(el.dataset.num)));
+      wrap.querySelectorAll(".surah-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.surahMode = "json";
+          syncSurahModeButtons();
+          openSurah(Number(btn.dataset.num));
+        });
       });
     }
 
-    async function loadSurahJson(num) {
-      if (surahCache.has(num)) return surahCache.get(num);
-      const res = await fetch(`/pdfs/surahs/surah_${String(num).padStart(3, "0")}.json`, { credentials: "include" });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      surahCache.set(num, data);
-      return data;
+    function extractEditions(payload) {
+      if (!payload || typeof payload !== "object") return { ar: null, en: null };
+      const d = payload.data;
+      if (Array.isArray(d)) return { ar: d[0] || null, en: d[1] || null };
+      if (d && typeof d === "object") {
+        if (Array.isArray(d.editions)) return { ar: d.editions[0] || null, en: d.editions[1] || null };
+        return { ar: d, en: payload.translation || null };
+      }
+      return { ar: null, en: null };
     }
 
-    async function selectSurah(num) {
-      state.activeSurah = num;
-      renderList(document.getElementById("search").value);
-      statusEl.textContent = `Loading Surah ${num}...`;
+    async function fetchSurahJson(num) {
+      if (surahCache.has(num)) return surahCache.get(num);
+      const padded = String(num).padStart(3, "0");
+      const res = await fetch(`/pdfs/surahs/surah_${padded}.json`, { credentials: "include" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      surahCache.set(num, json);
+      return json;
+    }
 
-      if (state.mode === "pdf") {
-        readerEl.innerHTML = `
-          <p style="color:var(--muted)">PDF reference mode (explicitly requested).</p>
-          <iframe src="/pdfs/Holy-Quran-Arabic%20-%20Copy%20-%20Copy.pdf" style="width:100%;height:78vh;border:1px solid var(--border);border-radius:8px;"></iframe>
+    async function openSurah(num) {
+      state.activeSurah = num;
+      renderSurahButtons(document.getElementById("surah-filter").value);
+
+      if (state.surahMode === "pdf") {
+        surahStatus.textContent = `PDF mode · Surah ${num}`;
+        surahReader.innerHTML = `
+          <p style="color:var(--muted);margin-top:0;">Full PDF reference mode (explicitly selected).</p>
+          <iframe src="/pdfs/Holy-Quran-Arabic%20-%20Copy%20-%20Copy.pdf" style="width:100%;height:70vh;border:1px solid var(--border);border-radius:10px;"></iframe>
         `;
-        statusEl.textContent = `PDF mode · Surah ${num}`;
         return;
       }
 
+      surahStatus.textContent = `Loading Surah ${num} JSON...`;
       try {
-        const payload = await loadSurahJson(num);
-        const editions = Array.isArray(payload.data) ? payload.data : [];
-        const ar = editions[0] || {};
-        const en = editions[1] || {};
-        const arVerses = ar.ayahs || [];
-        const enVerses = en.ayahs || [];
+        const raw = await fetchSurahJson(num);
+        const { ar, en } = extractEditions(raw);
+        const arAyahs = (ar && Array.isArray(ar.ayahs)) ? ar.ayahs : [];
+        const enAyahs = (en && Array.isArray(en.ayahs)) ? en.ayahs : [];
+        if (!arAyahs.length) throw new Error("JSON has no ayahs array");
 
-        readerEl.innerHTML = `
-          <h2>${num}. ${ar.englishName || "Surah " + num} <span style="color:var(--muted);font-size:16px;">${ar.name || ""}</span></h2>
-          ${arVerses.map((v, i) => `
-            <div class="arabic">${v.text} ﴿${v.numberInSurah}﴾</div>
-            <div class="translation">${enVerses[i]?.text || ""}</div>
+        const title = (ar && ar.englishName) || `Surah ${num}`;
+        const arabicName = (ar && ar.name) || "";
+        surahReader.innerHTML = `
+          <h2 style="margin-top:0;color:var(--green-dark);">${num}. ${escapeHtml(title)} <span style="color:var(--muted);font-size:18px;">${escapeHtml(arabicName)}</span></h2>
+          ${arAyahs.map((v, idx) => `
+            <div class="ayah-ar">${escapeHtml(v.text || "")} ﴿${v.numberInSurah || idx + 1}﴾</div>
+            <div class="ayah-en">${escapeHtml((enAyahs[idx] && enAyahs[idx].text) || "")}</div>
           `).join("")}
         `;
-        statusEl.textContent = `Surah ${num} isolated (JSON)`;
+        surahStatus.textContent = `Surah ${num} isolated (JSON)`;
       } catch (err) {
-        // Never silently bounce back to the full Quran PDF
-        readerEl.innerHTML = `
-          <div class="error-box">
-            <strong>Surah ${num} JSON unavailable</strong>
-            <div style="margin-top:6px;">${err.message}. Verify <code>pdfs/surahs/surah_${String(num).padStart(3, "0")}.json</code> exists on the server.</div>
+        surahStatus.textContent = `JSON error · Surah ${num}`;
+        surahReader.innerHTML = `
+          <div style="border:1px solid #d97777;background:#fff5f5;color:#7f1d1d;padding:16px;border-radius:12px;">
+            <strong>Could not load Surah ${num} JSON</strong>
+            <p style="margin:8px 0 0;">${escapeHtml(err.message)}. Check <code>/pdfs/surahs/surah_${String(num).padStart(3, "0")}.json</code> on your server.</p>
           </div>
         `;
-        statusEl.textContent = `Error · Surah ${num}`;
       }
     }
 
-    function appendMessage(role, text) {
+    function renderCatalogLists() {
+      const pdfs = state.catalog.filter(x => (x.name || "").toLowerCase().endsWith(".pdf"));
+      const makeLinks = (arr) => arr.length
+        ? arr.map(f => `<a href="/pdfs/${encodeURIComponent(f.name)}" target="_blank" rel="noopener">${escapeHtml(f.name)}</a>`).join("")
+        : `<p style="color:var(--muted);">No items in catalog.</p>`;
+
+      document.getElementById("library-list").innerHTML = makeLinks(pdfs);
+      document.getElementById("articles-list").innerHTML = makeLinks(pdfs.filter(f => !/quran/i.test(f.name)));
+      document.getElementById("sermons-list").innerHTML = makeLinks(pdfs.filter(f => /sermon|khutbah|malfuzat/i.test(f.name)));
+      document.getElementById("videos-list").innerHTML = `<p style="color:var(--muted);">Check videos.json or search from the top bar.</p>`;
+    }
+
+    function appendBubble(role, text) {
       const div = document.createElement("div");
-      div.className = `msg ${role}`;
-      div.textContent = text;
-      chatLogEl.appendChild(div);
-      chatLogEl.scrollTop = chatLogEl.scrollHeight;
+      div.className = `bubble ${role}`;
+      div.dataset.raw = text || "";
+      if (role === "assistant") {
+        div.innerHTML = renderAssistantMarkdown(text || "");
+      } else {
+        div.textContent = text || "";
+      }
+      aiLog.appendChild(div);
+      aiLog.scrollTop = aiLog.scrollHeight;
       return div;
     }
 
     async function loadHistory() {
-      const res = await fetch(`/api/history?session_id=${encodeURIComponent(state.sessionId)}`, { credentials: "include" });
+      const res = await fetch("/api/history?session_id=default", { credentials: "include" });
       if (!res.ok) return;
       const data = await res.json();
-      chatLogEl.innerHTML = "";
-      for (const m of data.messages || []) {
-        appendMessage(m.role, m.content);
-      }
+      aiLog.innerHTML = "";
+      (data.messages || []).forEach(m => appendBubble(m.role, m.content));
     }
 
-    document.getElementById("mode-json").addEventListener("click", () => {
-      state.mode = "json";
-      document.getElementById("mode-json").classList.add("primary");
-      document.getElementById("mode-pdf").classList.remove("primary");
-      selectSurah(state.activeSurah);
+    document.getElementById("menu-toggle").addEventListener("click", () => {
+      document.getElementById("nav-group").classList.toggle("collapsed");
     });
 
-    document.getElementById("mode-pdf").addEventListener("click", () => {
-      state.mode = "pdf";
-      document.getElementById("mode-pdf").classList.add("primary");
-      document.getElementById("mode-json").classList.remove("primary");
-      selectSurah(state.activeSurah);
+    document.querySelectorAll(".nav-btn[data-tab]").forEach(btn => {
+      btn.addEventListener("click", () => setTab(btn.dataset.tab));
     });
 
-    document.getElementById("search").addEventListener("input", (e) => renderList(e.target.value));
-
-    document.getElementById("clear-history").addEventListener("click", async () => {
-      await fetch(`/api/history?session_id=${encodeURIComponent(state.sessionId)}`, {
-        method: "DELETE",
-        credentials: "include",
-      });
-      chatLogEl.innerHTML = "";
+    document.querySelectorAll(".section-card[data-open-tab]").forEach(card => {
+      card.addEventListener("click", () => setTab(card.dataset.openTab));
     });
 
-    document.getElementById("chat-form").addEventListener("submit", async (e) => {
+    document.getElementById("btn-surah-json").addEventListener("click", () => {
+      state.surahMode = "json";
+      syncSurahModeButtons();
+      openSurah(state.activeSurah);
+    });
+
+    document.getElementById("btn-jump-pdf").addEventListener("click", () => {
+      state.surahMode = "pdf";
+      syncSurahModeButtons();
+      openSurah(state.activeSurah);
+    });
+
+    document.getElementById("surah-filter").addEventListener("input", e => renderSurahButtons(e.target.value));
+
+    document.getElementById("google-search-btn").addEventListener("click", () => {
+      const q = document.getElementById("global-search").value.trim() || "Al Islam Quran";
+      window.open(`https://www.google.com/search?q=${encodeURIComponent(q)}`, "_blank", "noopener");
+    });
+
+    document.getElementById("audit-btn").addEventListener("click", async () => {
+      setTab("home");
+      const box = document.getElementById("audit-output");
+      box.classList.remove("hidden");
+      box.textContent = "Auditing SHA-256...";
+      const res = await fetch("/api/audit", { credentials: "include" });
+      const data = await res.json();
+      box.innerHTML = `<strong>SHA-256 Audit</strong><pre style="white-space:pre-wrap;margin-top:8px;">${escapeHtml(JSON.stringify(data, null, 2))}</pre>`;
+    });
+
+    document.getElementById("fab-ai").addEventListener("click", async () => {
+      aiDrawer.classList.add("open");
+      await loadHistory();
+    });
+    document.getElementById("close-drawer").addEventListener("click", () => aiDrawer.classList.remove("open"));
+
+    document.getElementById("clear-chat").addEventListener("click", async () => {
+      await fetch("/api/history?session_id=default", { method: "DELETE", credentials: "include" });
+      aiLog.innerHTML = "";
+    });
+
+    document.getElementById("ai-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (state.busy) return;
-      const input = document.getElementById("chat-input");
+      const input = document.getElementById("ai-input");
       const message = input.value.trim();
       if (!message) return;
       input.value = "";
       state.busy = true;
 
-      appendMessage("user", message);
-      const assistantDiv = appendMessage("assistant", "");
+      appendBubble("user", message);
+      const replyEl = appendBubble("assistant", "");
 
       try {
         const res = await fetch("/api/chat/stream", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "include",
-          body: JSON.stringify({
-            message,
-            session_id: state.sessionId,
-            surah_num: state.activeSurah,
-          }),
+          body: JSON.stringify({ message, session_id: "default", surah_num: state.activeSurah }),
         });
-
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
-        let buffer = "";
-
+        let buf = "";
         while (true) {
           const { value, done } = await reader.read();
           if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split("\n\n");
-          buffer = lines.pop() || "";
-          for (const block of lines) {
-            const line = block.split("\n").find(l => l.startsWith("data: "));
+          buf += decoder.decode(value, { stream: true });
+          const parts = buf.split("\n\n");
+          buf = parts.pop() || "";
+          for (const part of parts) {
+            const line = part.split("\n").find(l => l.startsWith("data: "));
             if (!line) continue;
-            const payload = line.slice(6).trim();
-            if (payload === "[DONE]") break;
+            const raw = line.slice(6).trim();
+            if (raw === "[DONE]") break;
             try {
-              const parsed = JSON.parse(payload);
-              if (parsed.delta) {
-                assistantDiv.textContent += parsed.delta;
-                chatLogEl.scrollTop = chatLogEl.scrollHeight;
-              } else if (parsed.error) {
-                assistantDiv.textContent = parsed.error;
+              const obj = JSON.parse(raw);
+              if (obj.delta) {
+                replyEl.dataset.raw += obj.delta;
+                replyEl.innerHTML = renderAssistantMarkdown(replyEl.dataset.raw);
+                aiLog.scrollTop = aiLog.scrollHeight;
+              } else if (obj.error) {
+                replyEl.innerHTML = renderAssistantMarkdown(obj.error);
               }
             } catch {}
           }
         }
       } catch (err) {
-        assistantDiv.textContent = `Connection error: ${err.message}`;
+        replyEl.innerHTML = renderAssistantMarkdown(`Error: ${err.message}`);
       } finally {
         state.busy = false;
       }
@@ -277,15 +755,26 @@
 
     (async function init() {
       try {
-        const res = await fetch("/api/surahs", { credentials: "include" });
-        const data = await res.json();
-        state.surahs = data.surahs || Array.from({ length: 114 }, (_, i) => ({ number: i + 1, englishName: `Surah ${i + 1}` }));
-      } catch {
+        const [sRes, cRes] = await Promise.all([
+          fetch("/api/surahs", { credentials: "include" }),
+          fetch("/api/catalog", { credentials: "include" }),
+        ]);
+        if (sRes.ok) {
+          const sData = await sRes.json();
+          state.surahs = sData.surahs || [];
+        }
+        if (cRes.ok) {
+          const cData = await cRes.json();
+          state.catalog = cData.files || [];
+        }
+      } catch {}
+
+      if (!state.surahs.length) {
         state.surahs = Array.from({ length: 114 }, (_, i) => ({ number: i + 1, englishName: `Surah ${i + 1}` }));
       }
-      renderList();
-      await selectSurah(state.activeSurah);
-      await loadHistory();
+      renderSurahButtons();
+      renderCatalogLists();
+      statusPill.textContent = `Surahs: ${state.surahs.length}`;
     })();
   </script>
 </body>
