@@ -1,0 +1,198 @@
+﻿{
+    "code":  200,
+    "status":  "OK",
+    "data":  [
+                 {
+                     "number":  1,
+                     "name":  "Ø³ÙÙØ±ÙØ©Ù Ù±ÙÙÙÙØ§ØªÙØ­ÙØ©Ù",
+                     "englishName":  "Al-Faatiha",
+                     "englishNameTranslation":  "The Opening",
+                     "revelationType":  "Meccan",
+                     "numberOfAyahs":  7,
+                     "ayahs":  [
+                                   {
+                                       "number":  1,
+                                       "text":  "ï»¿Ø¨ÙØ³ÙÙ\u0085Ù Ù±ÙÙÙÙÙÙ Ù±ÙØ±ÙÙØ­ÙÙ\u0085ÙÙ°ÙÙ Ù±ÙØ±ÙÙØ­ÙÙÙ\u0085Ù",
+                                       "numberInSurah":  1,
+                                       "juz":  1,
+                                       "manzil":  1,
+                                       "page":  1,
+                                       "ruku":  1,
+                                       "hizbQuarter":  1,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  2,
+                                       "text":  "Ù±ÙÙØ­ÙÙ\u0085ÙØ¯Ù ÙÙÙÙÙÙÙ Ø±ÙØ¨ÙÙ Ù±ÙÙØ¹ÙÙ°ÙÙÙ\u0085ÙÙÙÙ",
+                                       "numberInSurah":  2,
+                                       "juz":  1,
+                                       "manzil":  1,
+                                       "page":  1,
+                                       "ruku":  1,
+                                       "hizbQuarter":  1,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  3,
+                                       "text":  "Ù±ÙØ±ÙÙØ­ÙÙ\u0085ÙÙ°ÙÙ Ù±ÙØ±ÙÙØ­ÙÙÙ\u0085Ù",
+                                       "numberInSurah":  3,
+                                       "juz":  1,
+                                       "manzil":  1,
+                                       "page":  1,
+                                       "ruku":  1,
+                                       "hizbQuarter":  1,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  4,
+                                       "text":  "Ù\u0085ÙÙ°ÙÙÙÙ ÙÙÙÙÙ\u0085Ù Ù±ÙØ¯ÙÙÙÙÙ",
+                                       "numberInSurah":  4,
+                                       "juz":  1,
+                                       "manzil":  1,
+                                       "page":  1,
+                                       "ruku":  1,
+                                       "hizbQuarter":  1,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5,
+                                       "text":  "Ø¥ÙÙÙÙØ§ÙÙ ÙÙØ¹ÙØ¨ÙØ¯Ù ÙÙØ¥ÙÙÙÙØ§ÙÙ ÙÙØ³ÙØªÙØ¹ÙÙÙÙ",
+                                       "numberInSurah":  5,
+                                       "juz":  1,
+                                       "manzil":  1,
+                                       "page":  1,
+                                       "ruku":  1,
+                                       "hizbQuarter":  1,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  6,
+                                       "text":  "Ù±ÙÙØ¯ÙÙÙØ§ Ù±ÙØµÙÙØ±ÙÙ°Ø·Ù Ù±ÙÙÙ\u0085ÙØ³ÙØªÙÙÙÙÙ\u0085Ù",
+                                       "numberInSurah":  6,
+                                       "juz":  1,
+                                       "manzil":  1,
+                                       "page":  1,
+                                       "ruku":  1,
+                                       "hizbQuarter":  1,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  7,
+                                       "text":  "ØµÙØ±ÙÙ°Ø·Ù Ù±ÙÙÙØ°ÙÙÙÙ Ø£ÙÙÙØ¹ÙÙ\u0085ÙØªÙ Ø¹ÙÙÙÙÙÙÙÙ\u0085Ù ØºÙÙÙØ±Ù Ù±ÙÙÙ\u0085ÙØºÙØ¶ÙÙØ¨Ù Ø¹ÙÙÙÙÙÙÙÙ\u0085Ù ÙÙÙÙØ§ Ù±ÙØ¶ÙÙØ§ÙÙÙÙÙÙÙ",
+                                       "numberInSurah":  7,
+                                       "juz":  1,
+                                       "manzil":  1,
+                                       "page":  1,
+                                       "ruku":  1,
+                                       "hizbQuarter":  1,
+                                       "sajda":  false
+                                   }
+                               ],
+                     "edition":  {
+                                     "identifier":  "quran-uthmani",
+                                     "language":  "ar",
+                                     "name":  "Ø§ÙÙØ±Ø¢Ù Ø§ÙÙØ±ÙÙ\u0085 Ø¨Ø±Ø³Ù\u0085 Ø§ÙØ¹Ø«Ù\u0085Ø§ÙÙ (uthmani)",
+                                     "englishName":  "Uthmani",
+                                     "format":  "text",
+                                     "type":  "quran",
+                                     "direction":  "rtl"
+                                 }
+                 },
+                 {
+                     "number":  1,
+                     "name":  "Ø³ÙÙØ±ÙØ©Ù Ù±ÙÙÙÙØ§ØªÙØ­ÙØ©Ù",
+                     "englishName":  "Al-Faatiha",
+                     "englishNameTranslation":  "The Opening",
+                     "revelationType":  "Meccan",
+                     "numberOfAyahs":  7,
+                     "ayahs":  [
+                                   {
+                                       "number":  1,
+                                       "text":  "In the name of Allah, the Entirely Merciful, the Especially Merciful.",
+                                       "numberInSurah":  1,
+                                       "juz":  1,
+                                       "manzil":  1,
+                                       "page":  1,
+                                       "ruku":  1,
+                                       "hizbQuarter":  1,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  2,
+                                       "text":  "[All] praise is [due] to Allah, Lord of the worlds -",
+                                       "numberInSurah":  2,
+                                       "juz":  1,
+                                       "manzil":  1,
+                                       "page":  1,
+                                       "ruku":  1,
+                                       "hizbQuarter":  1,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  3,
+                                       "text":  "The Entirely Merciful, the Especially Merciful,",
+                                       "numberInSurah":  3,
+                                       "juz":  1,
+                                       "manzil":  1,
+                                       "page":  1,
+                                       "ruku":  1,
+                                       "hizbQuarter":  1,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  4,
+                                       "text":  "Sovereign of the Day of Recompense.",
+                                       "numberInSurah":  4,
+                                       "juz":  1,
+                                       "manzil":  1,
+                                       "page":  1,
+                                       "ruku":  1,
+                                       "hizbQuarter":  1,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5,
+                                       "text":  "It is You we worship and You we ask for help.",
+                                       "numberInSurah":  5,
+                                       "juz":  1,
+                                       "manzil":  1,
+                                       "page":  1,
+                                       "ruku":  1,
+                                       "hizbQuarter":  1,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  6,
+                                       "text":  "Guide us to the straight path -",
+                                       "numberInSurah":  6,
+                                       "juz":  1,
+                                       "manzil":  1,
+                                       "page":  1,
+                                       "ruku":  1,
+                                       "hizbQuarter":  1,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  7,
+                                       "text":  "The path of those upon whom You have bestowed favor, not of those who have evoked [Your] anger or of those who are astray.",
+                                       "numberInSurah":  7,
+                                       "juz":  1,
+                                       "manzil":  1,
+                                       "page":  1,
+                                       "ruku":  1,
+                                       "hizbQuarter":  1,
+                                       "sajda":  false
+                                   }
+                               ],
+                     "edition":  {
+                                     "identifier":  "en.sahih",
+                                     "language":  "en",
+                                     "name":  "Saheeh International",
+                                     "englishName":  "Saheeh International",
+                                     "format":  "text",
+                                     "type":  "translation",
+                                     "direction":  "ltr"
+                                 }
+                 }
+             ]
+}

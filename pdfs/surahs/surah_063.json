@@ -1,0 +1,286 @@
+﻿{
+    "code":  200,
+    "status":  "OK",
+    "data":  [
+                 {
+                     "number":  63,
+                     "name":  "Ø³ÙÙØ±ÙØ©Ù Ø§ÙÙ\u0085ÙÙÙØ§ÙÙÙÙÙÙÙ",
+                     "englishName":  "Al-Munaafiqoon",
+                     "englishNameTranslation":  "The Hypocrites",
+                     "revelationType":  "Medinan",
+                     "numberOfAyahs":  11,
+                     "ayahs":  [
+                                   {
+                                       "number":  5189,
+                                       "text":  "Ø¨ÙØ³ÙÙ\u0085Ù Ù±ÙÙÙÙÙÙ Ù±ÙØ±ÙÙØ­ÙÙ\u0085ÙÙ°ÙÙ Ù±ÙØ±ÙÙØ­ÙÙÙ\u0085Ù Ø¥ÙØ°ÙØ§ Ø¬ÙØ§ÙØ¡ÙÙÙ Ù±ÙÙÙ\u0085ÙÙÙÙ°ÙÙÙÙÙÙÙ ÙÙØ§ÙÙÙØ§Û ÙÙØ´ÙÙÙØ¯Ù Ø¥ÙÙÙÙÙÙ ÙÙØ±ÙØ³ÙÙÙÙ Ù±ÙÙÙÙÙÙ Û ÙÙÙ±ÙÙÙÙÙÙ ÙÙØ¹ÙÙÙÙ\u0085Ù Ø¥ÙÙÙÙÙÙ ÙÙØ±ÙØ³ÙÙÙÙÙÙÛ¥ ÙÙÙ±ÙÙÙÙÙÙ ÙÙØ´ÙÙÙØ¯Ù Ø¥ÙÙÙÙ Ù±ÙÙÙ\u0085ÙÙÙÙ°ÙÙÙÙÙÙÙ ÙÙÙÙÙ°Ø°ÙØ¨ÙÙÙÙ",
+                                       "numberInSurah":  1,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  554,
+                                       "ruku":  488,
+                                       "hizbQuarter":  221,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5190,
+                                       "text":  "Ù±ØªÙÙØ®ÙØ°ÙÙÙØ§Û Ø£ÙÙÙÙ\u0085ÙÙ°ÙÙÙÙÙ\u0085Ù Ø¬ÙÙÙÙØ©ÙÛ­ ÙÙØµÙØ¯ÙÙÙØ§Û Ø¹ÙÙ Ø³ÙØ¨ÙÙÙÙ Ù±ÙÙÙÙÙÙ Û Ø¥ÙÙÙÙÙÙÙ\u0085Ù Ø³ÙØ§ÙØ¡Ù Ù\u0085ÙØ§ ÙÙØ§ÙÙÙØ§Û ÙÙØ¹ÙÙ\u0085ÙÙÙÙÙÙ",
+                                       "numberInSurah":  2,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  554,
+                                       "ruku":  488,
+                                       "hizbQuarter":  221,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5191,
+                                       "text":  "Ø°ÙÙ°ÙÙÙÙ Ø¨ÙØ£ÙÙÙÙÙÙÙ\u0085Ù Ø¡ÙØ§Ù\u0085ÙÙÙÙØ§Û Ø«ÙÙ\u0085ÙÙ ÙÙÙÙØ±ÙÙØ§Û ÙÙØ·ÙØ¨ÙØ¹Ù Ø¹ÙÙÙÙÙ° ÙÙÙÙÙØ¨ÙÙÙÙ\u0085Ù ÙÙÙÙÙ\u0085Ù ÙÙØ§ ÙÙÙÙÙÙÙÙÙÙÙ",
+                                       "numberInSurah":  3,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  554,
+                                       "ruku":  488,
+                                       "hizbQuarter":  221,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5192,
+                                       "text":  "Û ÙÙØ¥ÙØ°ÙØ§ Ø±ÙØ£ÙÙÙØªÙÙÙÙ\u0085Ù ØªÙØ¹ÙØ¬ÙØ¨ÙÙÙ Ø£ÙØ¬ÙØ³ÙØ§Ù\u0085ÙÙÙÙ\u0085Ù Û ÙÙØ¥ÙÙ ÙÙÙÙÙÙÙÙØ§Û ØªÙØ³ÙÙ\u0085ÙØ¹Ù ÙÙÙÙÙÙÙÙÙÙÙ\u0085Ù Û ÙÙØ£ÙÙÙÙÙÙÙ\u0085Ù Ø®ÙØ´ÙØ¨ÙÛ­ Ù\u0085ÙÙØ³ÙÙÙÙØ¯ÙØ©ÙÛ­ Û ÙÙØ­ÙØ³ÙØ¨ÙÙÙÙ ÙÙÙÙÙ ØµÙÙÙØ­ÙØ©Ù Ø¹ÙÙÙÙÙÙÙÙ\u0085Ù Û ÙÙÙ\u0085Ù Ù±ÙÙØ¹ÙØ¯ÙÙÙÙ ÙÙÙ±Ø­ÙØ°ÙØ±ÙÙÙÙ\u0085Ù Û ÙÙÙ°ØªÙÙÙÙÙÙ\u0085Ù Ù±ÙÙÙÙÙÙ Û Ø£ÙÙÙÙÙÙ° ÙÙØ¤ÙÙÙÙÙÙÙÙ",
+                                       "numberInSurah":  4,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  554,
+                                       "ruku":  488,
+                                       "hizbQuarter":  222,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5193,
+                                       "text":  "ÙÙØ¥ÙØ°ÙØ§ ÙÙÙÙÙ ÙÙÙÙÙ\u0085Ù ØªÙØ¹ÙØ§ÙÙÙÙØ§Û ÙÙØ³ÙØªÙØºÙÙÙØ±Ù ÙÙÙÙÙ\u0085Ù Ø±ÙØ³ÙÙÙÙ Ù±ÙÙÙÙÙÙ ÙÙÙÙÙÙÙØ§Û Ø±ÙØ¡ÙÙØ³ÙÙÙÙ\u0085Ù ÙÙØ±ÙØ£ÙÙÙØªÙÙÙÙ\u0085Ù ÙÙØµÙØ¯ÙÙÙÙÙ ÙÙÙÙÙ\u0085 Ù\u0085ÙÙØ³ÙØªÙÙÙØ¨ÙØ±ÙÙÙÙ",
+                                       "numberInSurah":  5,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  555,
+                                       "ruku":  488,
+                                       "hizbQuarter":  222,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5194,
+                                       "text":  "Ø³ÙÙÙØ§ÙØ¡Ù Ø¹ÙÙÙÙÙÙÙÙ\u0085Ù Ø£ÙØ³ÙØªÙØºÙÙÙØ±ÙØªÙ ÙÙÙÙÙ\u0085Ù Ø£ÙÙ\u0085Ù ÙÙÙ\u0085Ù ØªÙØ³ÙØªÙØºÙÙÙØ±Ù ÙÙÙÙÙ\u0085Ù ÙÙÙ ÙÙØºÙÙÙØ±Ù Ù±ÙÙÙÙÙÙ ÙÙÙÙÙ\u0085Ù Û Ø¥ÙÙÙÙ Ù±ÙÙÙÙÙÙ ÙÙØ§ ÙÙÙÙØ¯ÙÙ Ù±ÙÙÙÙÙÙÙ\u0085Ù Ù±ÙÙÙÙÙ°Ø³ÙÙÙÙÙÙ",
+                                       "numberInSurah":  6,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  555,
+                                       "ruku":  488,
+                                       "hizbQuarter":  222,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5195,
+                                       "text":  "ÙÙÙ\u0085Ù Ù±ÙÙÙØ°ÙÙÙÙ ÙÙÙÙÙÙÙÙÙÙ ÙÙØ§ ØªÙÙÙÙÙÙÙØ§Û Ø¹ÙÙÙÙÙ° Ù\u0085ÙÙÙ Ø¹ÙÙØ¯Ù Ø±ÙØ³ÙÙÙÙ Ù±ÙÙÙÙÙÙ Ø­ÙØªÙÙÙÙ° ÙÙÙÙÙØ¶ÙÙÙØ§Û Û ÙÙÙÙÙÙÙÙÙ Ø®ÙØ²ÙØ§ÙØ¦ÙÙÙ Ù±ÙØ³ÙÙÙ\u0085ÙÙ°ÙÙÙ°ØªÙ ÙÙÙ±ÙÙØ£ÙØ±ÙØ¶Ù ÙÙÙÙÙ°ÙÙÙÙÙ Ù±ÙÙÙ\u0085ÙÙÙÙ°ÙÙÙÙÙÙÙ ÙÙØ§ ÙÙÙÙÙÙÙÙÙÙÙ",
+                                       "numberInSurah":  7,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  555,
+                                       "ruku":  488,
+                                       "hizbQuarter":  222,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5196,
+                                       "text":  "ÙÙÙÙÙÙÙÙÙÙ ÙÙØ¦ÙÙ Ø±ÙÙØ¬ÙØ¹ÙÙÙØ§Ù Ø¥ÙÙÙÙ Ù±ÙÙÙ\u0085ÙØ¯ÙÙÙÙØ©Ù ÙÙÙÙØ®ÙØ±ÙØ¬ÙÙÙÙ Ù±ÙÙØ£ÙØ¹ÙØ²ÙÙ Ù\u0085ÙÙÙÙÙØ§ Ù±ÙÙØ£ÙØ°ÙÙÙÙ Û ÙÙÙÙÙÙÙÙÙ Ù±ÙÙØ¹ÙØ²ÙÙØ©Ù ÙÙÙÙØ±ÙØ³ÙÙÙÙÙÙÛ¦ ÙÙÙÙÙÙÙ\u0085ÙØ¤ÙÙ\u0085ÙÙÙÙÙÙ ÙÙÙÙÙ°ÙÙÙÙÙ Ù±ÙÙÙ\u0085ÙÙÙÙ°ÙÙÙÙÙÙÙ ÙÙØ§ ÙÙØ¹ÙÙÙÙ\u0085ÙÙÙÙ",
+                                       "numberInSurah":  8,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  555,
+                                       "ruku":  488,
+                                       "hizbQuarter":  222,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5197,
+                                       "text":  "ÙÙÙ°ÙØ£ÙÙÙÙÙÙØ§ Ù±ÙÙÙØ°ÙÙÙÙ Ø¡ÙØ§Ù\u0085ÙÙÙÙØ§Û ÙÙØ§ ØªÙÙÙÙÙÙÙÙ\u0085Ù Ø£ÙÙ\u0085ÙÙÙÙ°ÙÙÙÙÙ\u0085Ù ÙÙÙÙØ§Ù Ø£ÙÙÙÙÙÙ°Ø¯ÙÙÙÙ\u0085Ù Ø¹ÙÙ Ø°ÙÙÙØ±Ù Ù±ÙÙÙÙÙÙ Û ÙÙÙ\u0085ÙÙ ÙÙÙÙØ¹ÙÙÙ Ø°ÙÙ°ÙÙÙÙ ÙÙØ£ÙÙÛÙÙÙ°ÙØ¦ÙÙÙ ÙÙÙ\u0085Ù Ù±ÙÙØ®ÙÙ°Ø³ÙØ±ÙÙÙÙ",
+                                       "numberInSurah":  9,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  555,
+                                       "ruku":  489,
+                                       "hizbQuarter":  222,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5198,
+                                       "text":  "ÙÙØ£ÙÙÙÙÙÙÙØ§Û Ù\u0085ÙÙ Ù\u0085ÙÙØ§ Ø±ÙØ²ÙÙÙÙÙÙ°ÙÙÙ\u0085 Ù\u0085ÙÙÙ ÙÙØ¨ÙÙÙ Ø£ÙÙ ÙÙØ£ÙØªÙÙÙ Ø£ÙØ­ÙØ¯ÙÙÙÙ\u0085Ù Ù±ÙÙÙ\u0085ÙÙÙØªÙ ÙÙÙÙÙÙÙÙÙ Ø±ÙØ¨ÙÙ ÙÙÙÙÙÙØ§Ù Ø£ÙØ®ÙÙØ±ÙØªÙÙÙÙÙ Ø¥ÙÙÙÙÙ°Ù Ø£ÙØ¬ÙÙÙÛ¢ ÙÙØ±ÙÙØ¨ÙÛ¢ ÙÙØ£ÙØµÙÙØ¯ÙÙÙÙ ÙÙØ£ÙÙÙÙ Ù\u0085ÙÙÙÙ Ù±ÙØµÙÙÙ°ÙÙØ­ÙÙÙÙ",
+                                       "numberInSurah":  10,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  555,
+                                       "ruku":  489,
+                                       "hizbQuarter":  222,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5199,
+                                       "text":  "ÙÙÙÙÙ ÙÙØ¤ÙØ®ÙÙØ±Ù Ù±ÙÙÙÙÙÙ ÙÙÙÙØ³ÙØ§ Ø¥ÙØ°ÙØ§ Ø¬ÙØ§ÙØ¡Ù Ø£ÙØ¬ÙÙÙÙÙØ§ Û ÙÙÙ±ÙÙÙÙÙÙ Ø®ÙØ¨ÙÙØ±ÙÛ¢ Ø¨ÙÙ\u0085ÙØ§ ØªÙØ¹ÙÙ\u0085ÙÙÙÙÙÙ",
+                                       "numberInSurah":  11,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  555,
+                                       "ruku":  489,
+                                       "hizbQuarter":  222,
+                                       "sajda":  false
+                                   }
+                               ],
+                     "edition":  {
+                                     "identifier":  "quran-uthmani",
+                                     "language":  "ar",
+                                     "name":  "Ø§ÙÙØ±Ø¢Ù Ø§ÙÙØ±ÙÙ\u0085 Ø¨Ø±Ø³Ù\u0085 Ø§ÙØ¹Ø«Ù\u0085Ø§ÙÙ (uthmani)",
+                                     "englishName":  "Uthmani",
+                                     "format":  "text",
+                                     "type":  "quran",
+                                     "direction":  "rtl"
+                                 }
+                 },
+                 {
+                     "number":  63,
+                     "name":  "Ø³ÙÙØ±ÙØ©Ù Ø§ÙÙ\u0085ÙÙÙØ§ÙÙÙÙÙÙÙ",
+                     "englishName":  "Al-Munaafiqoon",
+                     "englishNameTranslation":  "The Hypocrites",
+                     "revelationType":  "Medinan",
+                     "numberOfAyahs":  11,
+                     "ayahs":  [
+                                   {
+                                       "number":  5189,
+                                       "text":  "When the hypocrites come to you, [O Muhammad], they say, \"We testify that you are the Messenger of Allah.\" And Allah knows that you are His Messenger, and Allah testifies that the hypocrites are liars.",
+                                       "numberInSurah":  1,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  554,
+                                       "ruku":  488,
+                                       "hizbQuarter":  221,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5190,
+                                       "text":  "They have taken their oaths as a cover, so they averted [people] from the way of Allah. Indeed, it was evil that they were doing.",
+                                       "numberInSurah":  2,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  554,
+                                       "ruku":  488,
+                                       "hizbQuarter":  221,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5191,
+                                       "text":  "That is because they believed, and then they disbelieved; so their hearts were sealed over, and they do not understand.",
+                                       "numberInSurah":  3,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  554,
+                                       "ruku":  488,
+                                       "hizbQuarter":  221,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5192,
+                                       "text":  "And when you see them, their forms please you, and if they speak, you listen to their speech. [They are] as if they were pieces of wood propped up - they think that every shout is against them. They are the enemy, so beware of them. May Allah destroy them; how are they deluded?",
+                                       "numberInSurah":  4,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  554,
+                                       "ruku":  488,
+                                       "hizbQuarter":  222,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5193,
+                                       "text":  "And when it is said to them, \"Come, the Messenger of Allah will ask forgiveness for you,\" they turn their heads aside and you see them evading while they are arrogant.",
+                                       "numberInSurah":  5,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  555,
+                                       "ruku":  488,
+                                       "hizbQuarter":  222,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5194,
+                                       "text":  "It is all the same for them whether you ask forgiveness for them or do not ask forgiveness for them; never will Allah forgive them. Indeed, Allah does not guide the defiantly disobedient people.",
+                                       "numberInSurah":  6,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  555,
+                                       "ruku":  488,
+                                       "hizbQuarter":  222,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5195,
+                                       "text":  "They are the ones who say, \"Do not spend on those who are with the Messenger of Allah until they disband.\" And to Allah belongs the depositories of the heavens and the earth, but the hypocrites do not understand.",
+                                       "numberInSurah":  7,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  555,
+                                       "ruku":  488,
+                                       "hizbQuarter":  222,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5196,
+                                       "text":  "They say, \"If we return to al-Madinah, the more honored [for power] will surely expel therefrom the more humble.\" And to Allah belongs [all] honor, and to His Messenger, and to the believers, but the hypocrites do not know.",
+                                       "numberInSurah":  8,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  555,
+                                       "ruku":  488,
+                                       "hizbQuarter":  222,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5197,
+                                       "text":  "O you who have believed, let not your wealth and your children divert you from remembrance of Allah. And whoever does that - then those are the losers.",
+                                       "numberInSurah":  9,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  555,
+                                       "ruku":  489,
+                                       "hizbQuarter":  222,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5198,
+                                       "text":  "And spend [in the way of Allah] from what We have provided you before death approaches one of you and he says, \"My Lord, if only You would delay me for a brief term so I would give charity and be among the righteous.\"",
+                                       "numberInSurah":  10,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  555,
+                                       "ruku":  489,
+                                       "hizbQuarter":  222,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5199,
+                                       "text":  "But never will Allah delay a soul when its time has come. And Allah is Acquainted with what you do.",
+                                       "numberInSurah":  11,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  555,
+                                       "ruku":  489,
+                                       "hizbQuarter":  222,
+                                       "sajda":  false
+                                   }
+                               ],
+                     "edition":  {
+                                     "identifier":  "en.sahih",
+                                     "language":  "en",
+                                     "name":  "Saheeh International",
+                                     "englishName":  "Saheeh International",
+                                     "format":  "text",
+                                     "type":  "translation",
+                                     "direction":  "ltr"
+                                 }
+                 }
+             ]
+}

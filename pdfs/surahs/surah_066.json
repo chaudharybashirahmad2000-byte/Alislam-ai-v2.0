@@ -1,0 +1,308 @@
+﻿{
+    "code":  200,
+    "status":  "OK",
+    "data":  [
+                 {
+                     "number":  66,
+                     "name":  "Ø³ÙÙØ±ÙØ©Ù Ø§ÙØªÙÙØ­Û¡Ø±ÙÙÙ\u0085Ù",
+                     "englishName":  "At-Tahrim",
+                     "englishNameTranslation":  "The Prohibition",
+                     "revelationType":  "Medinan",
+                     "numberOfAyahs":  12,
+                     "ayahs":  [
+                                   {
+                                       "number":  5230,
+                                       "text":  "Ø¨ÙØ³ÙÙ\u0085Ù Ù±ÙÙÙÙÙÙ Ù±ÙØ±ÙÙØ­ÙÙ\u0085ÙÙ°ÙÙ Ù±ÙØ±ÙÙØ­ÙÙÙ\u0085Ù ÙÙÙ°ÙØ£ÙÙÙÙÙÙØ§ Ù±ÙÙÙÙØ¨ÙÙÙÙ ÙÙÙ\u0085Ù ØªÙØ­ÙØ±ÙÙÙ\u0085Ù Ù\u0085ÙØ§Ù Ø£ÙØ­ÙÙÙÙ Ù±ÙÙÙÙÙÙ ÙÙÙÙ Û ØªÙØ¨ÙØªÙØºÙÙ Ù\u0085ÙØ±ÙØ¶ÙØ§ØªÙ Ø£ÙØ²ÙÙÙÙ°Ø¬ÙÙÙ Û ÙÙÙ±ÙÙÙÙÙÙ ØºÙÙÙÙØ±ÙÛ­ Ø±ÙÙØ­ÙÙÙ\u0085ÙÛ­",
+                                       "numberInSurah":  1,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  560,
+                                       "ruku":  494,
+                                       "hizbQuarter":  224,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5231,
+                                       "text":  "ÙÙØ¯Ù ÙÙØ±ÙØ¶Ù Ù±ÙÙÙÙÙÙ ÙÙÙÙÙ\u0085Ù ØªÙØ­ÙÙÙÙØ©Ù Ø£ÙÙÙÙ\u0085ÙÙ°ÙÙÙÙÙ\u0085Ù Û ÙÙÙ±ÙÙÙÙÙÙ Ù\u0085ÙÙÙÙÙÙÙ°ÙÙÙ\u0085Ù Û ÙÙÙÙÙÙ Ù±ÙÙØ¹ÙÙÙÙÙ\u0085Ù Ù±ÙÙØ­ÙÙÙÙÙ\u0085Ù",
+                                       "numberInSurah":  2,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  560,
+                                       "ruku":  494,
+                                       "hizbQuarter":  224,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5232,
+                                       "text":  "ÙÙØ¥ÙØ°Ù Ø£ÙØ³ÙØ±ÙÙ Ù±ÙÙÙÙØ¨ÙÙÙÙ Ø¥ÙÙÙÙÙ° Ø¨ÙØ¹ÙØ¶Ù Ø£ÙØ²ÙÙÙÙ°Ø¬ÙÙÙÛ¦ Ø­ÙØ¯ÙÙØ«ÙÛ­Ø§ ÙÙÙÙÙ\u0085ÙÙØ§ ÙÙØ¨ÙÙØ£ÙØªÙ Ø¨ÙÙÙÛ¦ ÙÙØ£ÙØ¸ÙÙÙØ±ÙÙÙ Ù±ÙÙÙÙÙÙ Ø¹ÙÙÙÙÙÙÙ Ø¹ÙØ±ÙÙÙÙ Ø¨ÙØ¹ÙØ¶ÙÙÙÛ¥ ÙÙØ£ÙØ¹ÙØ±ÙØ¶Ù Ø¹ÙÙÛ¢ Ø¨ÙØ¹ÙØ¶ÙÛ¢ Û ÙÙÙÙÙ\u0085ÙÙØ§ ÙÙØ¨ÙÙØ£ÙÙÙØ§ Ø¨ÙÙÙÛ¦ ÙÙØ§ÙÙØªÙ Ù\u0085ÙÙÙ Ø£ÙÙÛ¢Ø¨ÙØ£ÙÙÙ ÙÙÙ°Ø°ÙØ§ Û ÙÙØ§ÙÙ ÙÙØ¨ÙÙØ£ÙÙÙÙÙ Ù±ÙÙØ¹ÙÙÙÙÙ\u0085Ù Ù±ÙÙØ®ÙØ¨ÙÙØ±Ù",
+                                       "numberInSurah":  3,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  560,
+                                       "ruku":  494,
+                                       "hizbQuarter":  224,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5233,
+                                       "text":  "Ø¥ÙÙ ØªÙØªÙÙØ¨ÙØ§Ù Ø¥ÙÙÙÙ Ù±ÙÙÙÙÙÙ ÙÙÙÙØ¯Ù ØµÙØºÙØªÙ ÙÙÙÙÙØ¨ÙÙÙÙ\u0085ÙØ§ Û ÙÙØ¥ÙÙ ØªÙØ¸ÙÙ°ÙÙØ±ÙØ§ Ø¹ÙÙÙÙÙÙÙ ÙÙØ¥ÙÙÙÙ Ù±ÙÙÙÙÙÙ ÙÙÙÙ Ù\u0085ÙÙÙÙÙÙÙ°ÙÙ ÙÙØ¬ÙØ¨ÙØ±ÙÙÙÙ ÙÙØµÙÙ°ÙÙØ­Ù Ù±ÙÙÙ\u0085ÙØ¤ÙÙ\u0085ÙÙÙÙÙÙ Û ÙÙÙ±ÙÙÙ\u0085ÙÙÙÙ°ÙØ¦ÙÙÙØ©Ù Ø¨ÙØ¹ÙØ¯Ù Ø°ÙÙ°ÙÙÙÙ Ø¸ÙÙÙÙØ±Ù",
+                                       "numberInSurah":  4,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  560,
+                                       "ruku":  494,
+                                       "hizbQuarter":  224,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5234,
+                                       "text":  "Ø¹ÙØ³ÙÙÙ° Ø±ÙØ¨ÙÙÙÙÛ¥Ù Ø¥ÙÙ Ø·ÙÙÙÙÙÙÙÙÙÙÙ Ø£ÙÙ ÙÙØ¨ÙØ¯ÙÙÙÙÙÛ¥Ù Ø£ÙØ²ÙÙÙÙ°Ø¬ÙØ§ Ø®ÙÙÙØ±ÙÛ­Ø§ Ù\u0085ÙÙÙÙÙÙÙÙ Ù\u0085ÙØ³ÙÙÙÙ\u0085ÙÙ°ØªÙÛ¢ Ù\u0085ÙÙØ¤ÙÙ\u0085ÙÙÙÙ°ØªÙÛ¢ ÙÙÙ°ÙÙØªÙÙ°ØªÙÛ¢ ØªÙÙ°ÙØ¦ÙØ¨ÙÙ°ØªÙ Ø¹ÙÙ°Ø¨ÙØ¯ÙÙ°ØªÙÛ¢ Ø³ÙÙ°ÙØ¦ÙØ­ÙÙ°ØªÙÛ¢ Ø«ÙÙÙÙØ¨ÙÙ°ØªÙÛ¢ ÙÙØ£ÙØ¨ÙÙÙØ§Ø±ÙÛ­Ø§",
+                                       "numberInSurah":  5,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  560,
+                                       "ruku":  494,
+                                       "hizbQuarter":  224,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5235,
+                                       "text":  "ÙÙÙ°ÙØ£ÙÙÙÙÙÙØ§ Ù±ÙÙÙØ°ÙÙÙÙ Ø¡ÙØ§Ù\u0085ÙÙÙÙØ§Û ÙÙÙÙØ§Û Ø£ÙÙÙÙØ³ÙÙÙÙ\u0085Ù ÙÙØ£ÙÙÙÙÙÙÙÙÙ\u0085Ù ÙÙØ§Ø±ÙÛ­Ø§ ÙÙÙÙÙØ¯ÙÙÙØ§ Ù±ÙÙÙÙØ§Ø³Ù ÙÙÙ±ÙÙØ­ÙØ¬ÙØ§Ø±ÙØ©Ù Ø¹ÙÙÙÙÙÙÙØ§ Ù\u0085ÙÙÙÙ°ÙØ¦ÙÙÙØ©Ù ØºÙÙÙØ§Ø¸ÙÛ­ Ø´ÙØ¯ÙØ§Ø¯ÙÛ­ ÙÙÙØ§ ÙÙØ¹ÙØµÙÙÙÙ Ù±ÙÙÙÙÙÙ Ù\u0085ÙØ§Ù Ø£ÙÙ\u0085ÙØ±ÙÙÙÙ\u0085Ù ÙÙÙÙÙÙØ¹ÙÙÙÙÙÙ Ù\u0085ÙØ§ ÙÙØ¤ÙÙ\u0085ÙØ±ÙÙÙÙ",
+                                       "numberInSurah":  6,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  560,
+                                       "ruku":  494,
+                                       "hizbQuarter":  224,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5236,
+                                       "text":  "ÙÙÙ°ÙØ£ÙÙÙÙÙÙØ§ Ù±ÙÙÙØ°ÙÙÙÙ ÙÙÙÙØ±ÙÙØ§Û ÙÙØ§ ØªÙØ¹ÙØªÙØ°ÙØ±ÙÙØ§Û Ù±ÙÙÙÙÙÙÙ\u0085Ù Û Ø¥ÙÙÙÙÙ\u0085ÙØ§ ØªÙØ¬ÙØ²ÙÙÙÙÙ Ù\u0085ÙØ§ ÙÙÙØªÙÙ\u0085Ù ØªÙØ¹ÙÙ\u0085ÙÙÙÙÙÙ",
+                                       "numberInSurah":  7,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  560,
+                                       "ruku":  494,
+                                       "hizbQuarter":  224,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5237,
+                                       "text":  "ÙÙÙ°ÙØ£ÙÙÙÙÙÙØ§ Ù±ÙÙÙØ°ÙÙÙÙ Ø¡ÙØ§Ù\u0085ÙÙÙÙØ§Û ØªÙÙØ¨ÙÙÙØ§Û Ø¥ÙÙÙÙ Ù±ÙÙÙÙÙÙ ØªÙÙÙØ¨ÙØ©ÙÛ­ ÙÙÙØµÙÙØ­ÙØ§ Ø¹ÙØ³ÙÙÙ° Ø±ÙØ¨ÙÙÙÙÙ\u0085Ù Ø£ÙÙ ÙÙÙÙÙÙÙØ±Ù Ø¹ÙÙÙÙÙ\u0085Ù Ø³ÙÙÙÙÙÙÙØ§ØªÙÙÙÙ\u0085Ù ÙÙÙÙØ¯ÙØ®ÙÙÙÙÙÙ\u0085Ù Ø¬ÙÙÙÙÙ°ØªÙÛ¢ ØªÙØ¬ÙØ±ÙÙ Ù\u0085ÙÙ ØªÙØ­ÙØªÙÙÙØ§ Ù±ÙÙØ£ÙÙÙÙÙÙ°Ø±Ù ÙÙÙÙÙ\u0085Ù ÙÙØ§ ÙÙØ®ÙØ²ÙÙ Ù±ÙÙÙÙÙÙ Ù±ÙÙÙÙØ¨ÙÙÙÙ ÙÙÙ±ÙÙÙØ°ÙÙÙÙ Ø¡ÙØ§Ù\u0085ÙÙÙÙØ§Û Ù\u0085ÙØ¹ÙÙÙÛ¥ Û ÙÙÙØ±ÙÙÙÙ\u0085Ù ÙÙØ³ÙØ¹ÙÙÙ° Ø¨ÙÙÙÙÙ Ø£ÙÙÙØ¯ÙÙÙÙÙ\u0085Ù ÙÙØ¨ÙØ£ÙÙÙÙ\u0085ÙÙ°ÙÙÙÙÙ\u0085Ù ÙÙÙÙÙÙÙÙÙÙ Ø±ÙØ¨ÙÙÙÙØ§Ù Ø£ÙØªÙÙ\u0085ÙÙ\u0085Ù ÙÙÙÙØ§ ÙÙÙØ±ÙÙÙØ§ ÙÙÙ±ØºÙÙÙØ±Ù ÙÙÙÙØ§Ù Û Ø¥ÙÙÙÙÙÙ Ø¹ÙÙÙÙÙ° ÙÙÙÙÙ Ø´ÙÙÙØ¡ÙÛ¢ ÙÙØ¯ÙÙØ±ÙÛ­",
+                                       "numberInSurah":  8,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  561,
+                                       "ruku":  495,
+                                       "hizbQuarter":  224,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5238,
+                                       "text":  "ÙÙÙ°ÙØ£ÙÙÙÙÙÙØ§ Ù±ÙÙÙÙØ¨ÙÙÙÙ Ø¬ÙÙ°ÙÙØ¯Ù Ù±ÙÙÙÙÙÙÙØ§Ø±Ù ÙÙÙ±ÙÙÙ\u0085ÙÙÙÙ°ÙÙÙÙÙÙÙ ÙÙÙ±ØºÙÙÙØ¸Ù Ø¹ÙÙÙÙÙÙÙÙ\u0085Ù Û ÙÙÙ\u0085ÙØ£ÙÙÙÙÙ°ÙÙÙ\u0085Ù Ø¬ÙÙÙÙÙÙÙ\u0085Ù Û ÙÙØ¨ÙØ¦ÙØ³Ù Ù±ÙÙÙ\u0085ÙØµÙÙØ±Ù",
+                                       "numberInSurah":  9,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  561,
+                                       "ruku":  495,
+                                       "hizbQuarter":  224,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5239,
+                                       "text":  "Ø¶ÙØ±ÙØ¨Ù Ù±ÙÙÙÙÙÙ Ù\u0085ÙØ«ÙÙÙÛ­Ø§ ÙÙÙÙÙÙØ°ÙÙÙÙ ÙÙÙÙØ±ÙÙØ§Û Ù±Ù\u0085ÙØ±ÙØ£ÙØªÙ ÙÙÙØ­ÙÛ¢ ÙÙÙ±Ù\u0085ÙØ±ÙØ£ÙØªÙ ÙÙÙØ·ÙÛ¢ Û ÙÙØ§ÙÙØªÙØ§ ØªÙØ­ÙØªÙ Ø¹ÙØ¨ÙØ¯ÙÙÙÙÙ Ù\u0085ÙÙÙ Ø¹ÙØ¨ÙØ§Ø¯ÙÙÙØ§ ØµÙÙ°ÙÙØ­ÙÙÙÙÙ ÙÙØ®ÙØ§ÙÙØªÙØ§ÙÙÙ\u0085ÙØ§ ÙÙÙÙÙ\u0085Ù ÙÙØºÙÙÙÙÙØ§ Ø¹ÙÙÙÙÙÙ\u0085ÙØ§ Ù\u0085ÙÙÙ Ù±ÙÙÙÙÙÙ Ø´ÙÙÙÙÙÙÛ­Ø§ ÙÙÙÙÙÙÙ Ù±Ø¯ÙØ®ÙÙÙØ§ Ù±ÙÙÙÙØ§Ø±Ù Ù\u0085ÙØ¹Ù Ù±ÙØ¯ÙÙÙ°Ø®ÙÙÙÙÙÙ",
+                                       "numberInSurah":  10,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  561,
+                                       "ruku":  495,
+                                       "hizbQuarter":  224,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5240,
+                                       "text":  "ÙÙØ¶ÙØ±ÙØ¨Ù Ù±ÙÙÙÙÙÙ Ù\u0085ÙØ«ÙÙÙÛ­Ø§ ÙÙÙÙÙÙØ°ÙÙÙÙ Ø¡ÙØ§Ù\u0085ÙÙÙÙØ§Û Ù±Ù\u0085ÙØ±ÙØ£ÙØªÙ ÙÙØ±ÙØ¹ÙÙÙÙÙ Ø¥ÙØ°Ù ÙÙØ§ÙÙØªÙ Ø±ÙØ¨ÙÙ Ù±Ø¨ÙÙÙ ÙÙÙ Ø¹ÙÙØ¯ÙÙÙ Ø¨ÙÙÙØªÙÛ­Ø§ ÙÙÙ Ù±ÙÙØ¬ÙÙÙÙØ©Ù ÙÙÙÙØ¬ÙÙÙÙÙ Ù\u0085ÙÙ ÙÙØ±ÙØ¹ÙÙÙÙÙ ÙÙØ¹ÙÙ\u0085ÙÙÙÙÙÛ¦ ÙÙÙÙØ¬ÙÙÙÙÙ Ù\u0085ÙÙÙ Ù±ÙÙÙÙÙÙÙ\u0085Ù Ù±ÙØ¸ÙÙÙ°ÙÙÙ\u0085ÙÙÙÙ",
+                                       "numberInSurah":  11,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  561,
+                                       "ruku":  495,
+                                       "hizbQuarter":  224,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5241,
+                                       "text":  "ÙÙÙ\u0085ÙØ±ÙÙÙÙ\u0085Ù Ù±Ø¨ÙÙÙØªÙ Ø¹ÙÙ\u0085ÙØ±ÙÙ°ÙÙ Ù±ÙÙÙØªÙÙÙ Ø£ÙØ­ÙØµÙÙÙØªÙ ÙÙØ±ÙØ¬ÙÙÙØ§ ÙÙÙÙÙÙØ®ÙÙÙØ§ ÙÙÙÙÙ Ù\u0085ÙÙ Ø±ÙÙÙØ­ÙÙÙØ§ ÙÙØµÙØ¯ÙÙÙÙØªÙ Ø¨ÙÙÙÙÙÙ\u0085ÙÙ°ØªÙ Ø±ÙØ¨ÙÙÙÙØ§ ÙÙÙÙØªÙØ¨ÙÙÙÛ¦ ÙÙÙÙØ§ÙÙØªÙ Ù\u0085ÙÙÙ Ù±ÙÙÙÙÙ°ÙÙØªÙÙÙÙ",
+                                       "numberInSurah":  12,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  561,
+                                       "ruku":  495,
+                                       "hizbQuarter":  224,
+                                       "sajda":  false
+                                   }
+                               ],
+                     "edition":  {
+                                     "identifier":  "quran-uthmani",
+                                     "language":  "ar",
+                                     "name":  "Ø§ÙÙØ±Ø¢Ù Ø§ÙÙØ±ÙÙ\u0085 Ø¨Ø±Ø³Ù\u0085 Ø§ÙØ¹Ø«Ù\u0085Ø§ÙÙ (uthmani)",
+                                     "englishName":  "Uthmani",
+                                     "format":  "text",
+                                     "type":  "quran",
+                                     "direction":  "rtl"
+                                 }
+                 },
+                 {
+                     "number":  66,
+                     "name":  "Ø³ÙÙØ±ÙØ©Ù Ø§ÙØªÙÙØ­Û¡Ø±ÙÙÙ\u0085Ù",
+                     "englishName":  "At-Tahrim",
+                     "englishNameTranslation":  "The Prohibition",
+                     "revelationType":  "Medinan",
+                     "numberOfAyahs":  12,
+                     "ayahs":  [
+                                   {
+                                       "number":  5230,
+                                       "text":  "O Prophet, why do you prohibit [yourself from] what Allah has made lawful for you, seeking the approval of your wives? And Allah is Forgiving and Merciful.",
+                                       "numberInSurah":  1,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  560,
+                                       "ruku":  494,
+                                       "hizbQuarter":  224,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5231,
+                                       "text":  "Allah has already ordained for you [Muslims] the dissolution of your oaths. And Allah is your protector, and He is the Knowing, the Wise.",
+                                       "numberInSurah":  2,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  560,
+                                       "ruku":  494,
+                                       "hizbQuarter":  224,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5232,
+                                       "text":  "And [remember] when the Prophet confided to one of his wives a statement; and when she informed [another] of it and Allah showed it to him, he made known part of it and ignored a part. And when he informed her about it, she said, \"Who told you this?\" He said, \"I was informed by the Knowing, the Acquainted.\"",
+                                       "numberInSurah":  3,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  560,
+                                       "ruku":  494,
+                                       "hizbQuarter":  224,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5233,
+                                       "text":  "If you two [wives] repent to Allah, [it is best], for your hearts have deviated. But if you cooperate against him - then indeed Allah is his protector, and Gabriel and the righteous of the believers and the angels, moreover, are [his] assistants.",
+                                       "numberInSurah":  4,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  560,
+                                       "ruku":  494,
+                                       "hizbQuarter":  224,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5234,
+                                       "text":  "Perhaps his Lord, if he divorced you [all], would substitute for him wives better than you - submitting [to Allah], believing, devoutly obedient, repentant, worshipping, and traveling - [ones] previously married and virgins.",
+                                       "numberInSurah":  5,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  560,
+                                       "ruku":  494,
+                                       "hizbQuarter":  224,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5235,
+                                       "text":  "O you who have believed, protect yourselves and your families from a Fire whose fuel is people and stones, over which are [appointed] angels, harsh and severe; they do not disobey Allah in what He commands them but do what they are commanded.",
+                                       "numberInSurah":  6,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  560,
+                                       "ruku":  494,
+                                       "hizbQuarter":  224,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5236,
+                                       "text":  "O you who have disbelieved, make no excuses that Day. You will only be recompensed for what you used to do.",
+                                       "numberInSurah":  7,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  560,
+                                       "ruku":  494,
+                                       "hizbQuarter":  224,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5237,
+                                       "text":  "O you who have believed, repent to Allah with sincere repentance. Perhaps your Lord will remove from you your misdeeds and admit you into gardens beneath which rivers flow [on] the Day when Allah will not disgrace the Prophet and those who believed with him. Their light will proceed before them and on their right; they will say, \"Our Lord, perfect for us our light and forgive us. Indeed, You are over all things competent.\"",
+                                       "numberInSurah":  8,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  561,
+                                       "ruku":  495,
+                                       "hizbQuarter":  224,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5238,
+                                       "text":  "O Prophet, strive against the disbelievers and the hypocrites and be harsh upon them. And their refuge is Hell, and wretched is the destination.",
+                                       "numberInSurah":  9,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  561,
+                                       "ruku":  495,
+                                       "hizbQuarter":  224,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5239,
+                                       "text":  "Allah presents an example of those who disbelieved: the wife of Noah and the wife of Lot. They were under two of Our righteous servants but betrayed them, so those prophets did not avail them from Allah at all, and it was said, \"Enter the Fire with those who enter.\"",
+                                       "numberInSurah":  10,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  561,
+                                       "ruku":  495,
+                                       "hizbQuarter":  224,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5240,
+                                       "text":  "And Allah presents an example of those who believed: the wife of Pharaoh, when she said, \"My Lord, build for me near You a house in Paradise and save me from Pharaoh and his deeds and save me from the wrongdoing people.\"",
+                                       "numberInSurah":  11,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  561,
+                                       "ruku":  495,
+                                       "hizbQuarter":  224,
+                                       "sajda":  false
+                                   },
+                                   {
+                                       "number":  5241,
+                                       "text":  "And [the example of] Mary, the daughter of \u0027Imran, who guarded her chastity, so We blew into [her garment] through Our angel, and she believed in the words of her Lord and His scriptures and was of the devoutly obedient.",
+                                       "numberInSurah":  12,
+                                       "juz":  28,
+                                       "manzil":  7,
+                                       "page":  561,
+                                       "ruku":  495,
+                                       "hizbQuarter":  224,
+                                       "sajda":  false
+                                   }
+                               ],
+                     "edition":  {
+                                     "identifier":  "en.sahih",
+                                     "language":  "en",
+                                     "name":  "Saheeh International",
+                                     "englishName":  "Saheeh International",
+                                     "format":  "text",
+                                     "type":  "translation",
+                                     "direction":  "ltr"
+                                 }
+                 }
+             ]
+}

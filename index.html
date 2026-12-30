@@ -89,13 +89,7 @@
       font-size: 0.88rem;
       cursor: pointer;
     }
-    button.primary {
-      background: var(--accent);
-      color: var(--accent-ink);
-      border-color: var(--accent);
-      font-weight: 600;
-    }
-    button.active-nav {
+    button.primary, button.active-nav {
       background: var(--accent);
       color: var(--accent-ink);
       border-color: var(--accent);
@@ -103,7 +97,7 @@
     }
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
       gap: 12px;
     }
     .tile {
@@ -182,13 +176,34 @@
     .modal-body { flex: 1; overflow: auto; padding: 12px; }
     .modal-body embed, .modal-body iframe { width: 100%; height: 100%; border: 0; }
     .arabic-box {
-      font-size: 1.5rem;
+      font-size: 1.7rem;
       direction: rtl;
       text-align: right;
       background: var(--surface-alt);
-      padding: 12px;
+      padding: 14px;
       border-radius: 8px;
       margin-bottom: 10px;
+    }
+    .surah-banner {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      background: #e8f3ed;
+      border: 1px solid #c3dccf;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+    }
+    .page-excerpt {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+      background: #fff;
+      white-space: pre-wrap;
+      line-height: 1.5;
     }
     .qa-item {
       border: 1px solid var(--border);
@@ -203,13 +218,21 @@
   <header>
     <div class="brand">Al Islam Archive HUD</div>
     <div class="search-bar">
-      <input id="global-search" type="search" placeholder="Search PDFs, 114 Quran Surahs, articles, videos, sermons, Ask Islam..." />
+      <input id="global-search" type="search" placeholder="Search 114 Surahs, translations, PDFs, articles, videos, sermons..." />
     </div>
-    <select id="lang-select">
-      <option value="en">English</option>
-      <option value="fr">Français</option>
-      <option value="ur">Urdu</option>
-      <option value="ar">Arabic</option>
+    <select id="lang-select" title="Quran & AI language">
+      <option value="en">English (en)</option>
+      <option value="ar">العربية (ar)</option>
+      <option value="bn">বাংলা (bn)</option>
+      <option value="es">Español (es)</option>
+      <option value="fr">Français (fr)</option>
+      <option value="id">Bahasa Indonesia (id)</option>
+      <option value="ru">Русский (ru)</option>
+      <option value="sv">Svenska (sv)</option>
+      <option value="tr">Türkçe (tr)</option>
+      <option value="ur">اردو (ur)</option>
+      <option value="zh">中文 (zh)</option>
+      <option value="transliteration">Transliteration</option>
     </select>
   </header>
 
@@ -217,7 +240,7 @@
     <section>
       <div class="hero">
         <h1 style="margin:0 0 6px;">Al Islam Digital Archive</h1>
-        <p style="margin:0;opacity:.92;">Full HUD menu, 114-Surah in-page reader, PDF library, articles, videos, sermons, feeds &amp; always-on web AI.</p>
+        <p style="margin:0;opacity:.92;">Surah-isolated reader, matched PDF page jump, 114-Surah index, articles, videos, sermons, feeds &amp; always-on web AI.</p>
       </div>
 
       <div class="card">
@@ -315,7 +338,7 @@
       </select>
       <div id="chat-log" class="chat-log"></div>
       <form id="ai-form" style="display:flex;gap:8px;">
-        <input id="ai-input" type="text" placeholder="Ask about the focused PDF, Quran, or web..." style="flex:1;padding:9px 10px;border:1px solid var(--border);border-radius:8px;" required />
+        <input id="ai-input" type="text" placeholder="Ask about the focused PDF, Surah, or web..." style="flex:1;padding:9px 10px;border:1px solid var(--border);border-radius:8px;" required />
         <button class="primary" type="submit">Send</button>
       </form>
     </aside>
@@ -326,6 +349,8 @@
       <div class="modal-bar">
         <strong id="viewer-title">Reader</strong>
         <div class="actions" style="margin:0;">
+          <button id="viewer-surah-mode" type="button">Surah Only</button>
+          <button id="viewer-pdf-mode" type="button">Jump to PDF Page</button>
           <button id="viewer-copy-cite" type="button">Copy Citation</button>
           <button id="viewer-copy-bib" type="button">BibTeX</button>
           <button id="viewer-open-tab" type="button">Open Tab</button>
@@ -341,13 +366,13 @@
     const ALWAYS_INCLUDE_WEB = true;
     const state = {
       chapters: [],
+      availableLanguages: [],
       pdfs: [],
       articles: [],
       videos: [],
       sermons: [],
       askIslam: [],
       feeds: [],
-      progress: [],
       focusedPdf: null,
       sessionId: "hud-" + Math.random().toString(36).slice(2, 10),
       activeTab: "all",
@@ -355,6 +380,9 @@
       viewerUrl: null,
       viewerBlobUrl: null,
       viewerDownloadUrl: null,
+      viewerPdfFile: null,
+      viewerPage: 1,
+      viewerSurahData: null,
     };
 
     function escapeHtml(s) {
@@ -389,6 +417,8 @@
         URL.revokeObjectURL(state.viewerBlobUrl);
         state.viewerBlobUrl = null;
       }
+      state.viewerPdfFile = null;
+      state.viewerSurahData = null;
       document.getElementById("viewer-body").innerHTML = "";
     }
 
@@ -401,16 +431,67 @@
       loadProgress();
     }
 
-    async function openPdfInModal(filename) {
+    function renderSurahOnlyView(data) {
+      const body = document.getElementById("viewer-body");
+      const pages = data.matched_pages || [];
+      const firstPage = pages[0]?.page || 1;
+      state.viewerPage = firstPage;
+      state.viewerPdfFile = data.source_pdf || null;
+
+      const excerptsHtml = pages.length
+        ? pages.map(p => `
+            <div class="page-excerpt">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                <strong>Matched PDF Page ${p.page}</strong>
+                <button type="button" data-jump-pdf="${escapeHtml(data.source_pdf || "")}" data-jump-page="${p.page}">Open Page ${p.page} in PDF</button>
+              </div>
+              <div>${escapeHtml(p.text)}</div>
+            </div>`).join("")
+        : `<div class="page-excerpt">
+            <strong>No text-layer match found for Surah ${data.surah} in ${escapeHtml(data.source_pdf || "your Quran PDF")}.</strong>
+            <div class="meta" style="margin-top:6px;">If the PDF is scanned, use <strong>Jump to PDF Page</strong> or ask Archive AI with the Surah focused.</div>
+          </div>`;
+
+      body.innerHTML = `
+        <div class="surah-banner">
+          <div>
+            <strong>Surah ${data.surah}: ${escapeHtml(data.transliteration || data.name)}</strong>
+            <div class="meta" style="margin:0;">${escapeHtml(data.translation || "")} · ${data.total_verses || data.verses} verses · ${escapeHtml(data.revelation || "")}</div>
+          </div>
+          <div class="actions" style="margin:0;">
+            <button class="primary" id="surah-ask-ai">Ask AI About This Surah</button>
+            ${data.source_pdf ? `<button id="surah-open-matched-pdf" type="button">Open Matched PDF (p.${firstPage})</button>` : ""}
+          </div>
+        </div>
+        <div class="arabic-box">${escapeHtml(data.arabic)}</div>
+        ${excerptsHtml}`;
+
+      document.getElementById("surah-ask-ai")?.addEventListener("click", () => {
+        if (data.source_pdf) setFocusPdf(data.source_pdf);
+        document.getElementById("ai-input").value = `Summarize and explain Surah ${data.surah} (${data.transliteration || data.name}) only.`;
+        closeViewer();
+        document.getElementById("ai-input").focus();
+      });
+
+      document.getElementById("surah-open-matched-pdf")?.addEventListener("click", () => {
+        openPdfInModal(data.source_pdf, firstPage);
+      });
+    }
+
+    async function openPdfInModal(filename, page = 1) {
+      if (!filename) return;
+      const targetPage = Math.max(1, Number(page) || 1);
       const modal = document.getElementById("viewer-modal");
       const body = document.getElementById("viewer-body");
-      state.viewerTitle = filename;
-      document.getElementById("viewer-title").textContent = filename;
+      state.viewerPdfFile = filename;
+      state.viewerPage = targetPage;
+      state.viewerTitle = `${filename} (p.${targetPage})`;
+      document.getElementById("viewer-title").textContent = state.viewerTitle;
       state.viewerUrl = `/files/${encodeURIComponent(filename)}`;
       state.viewerDownloadUrl = `/files/${encodeURIComponent(filename)}?download=1`;
-      body.innerHTML = `<div class="meta">Loading PDF preview...</div>`;
+      body.innerHTML = `<div class="meta">Loading PDF at page ${targetPage}...</div>`;
       modal.classList.add("open");
-      saveProgress(filename, 1);
+      saveProgress(filename, targetPage);
 
       try {
         const res = await fetch(state.viewerUrl);
@@ -418,7 +499,19 @@
         const blob = await res.blob();
         if (state.viewerBlobUrl) URL.revokeObjectURL(state.viewerBlobUrl);
         state.viewerBlobUrl = URL.createObjectURL(blob);
-        body.innerHTML = `<embed src="${state.viewerBlobUrl}" type="application/pdf" />`;
+        const viewerSrc = `${state.viewerBlobUrl}#page=${targetPage}`;
+        body.innerHTML = `
+          <div class="surah-banner">
+            <span class="meta" style="margin:0;">Viewing <strong>${escapeHtml(filename)}</strong> — requested page <strong>${targetPage}</strong> (some mobile browsers ignore #page= and open at page 1).</span>
+            <div class="actions" style="margin:0;">
+              <button type="button" id="pdf-prev-page">Prev Page</button>
+              <button type="button" id="pdf-next-page">Next Page</button>
+            </div>
+          </div>
+          <embed src="${viewerSrc}" type="application/pdf" style="height:calc(100% - 64px);" />`;
+
+        document.getElementById("pdf-prev-page")?.addEventListener("click", () => openPdfInModal(filename, Math.max(1, targetPage - 1)));
+        document.getElementById("pdf-next-page")?.addEventListener("click", () => openPdfInModal(filename, targetPage + 1));
       } catch (err) {
         body.innerHTML = `
           <div class="card">
@@ -426,7 +519,7 @@
             <button class="primary" id="fallback-open-btn" type="button">Open in New Tab</button>
           </div>`;
         document.getElementById("fallback-open-btn")?.addEventListener("click", () => {
-          window.open(state.viewerUrl, "_blank", "noopener");
+          window.open(`${state.viewerUrl}#page=${targetPage}`, "_blank", "noopener");
         });
       }
     }
@@ -439,24 +532,13 @@
 
       const res = await fetch(`/quran/chapters/${surahNum}`);
       const data = await res.json();
-      state.viewerTitle = `${data.surah}. ${data.name} (${data.arabic})`;
+      state.viewerSurahData = data;
+      const titleName = data.transliteration || data.name;
+      state.viewerTitle = `${data.surah}. ${titleName} (${data.arabic})`;
       document.getElementById("viewer-title").textContent = state.viewerTitle;
       state.viewerUrl = data.file_url || null;
       state.viewerDownloadUrl = data.file_url ? `${data.file_url}?download=1` : null;
-
-      const pagesHtml = (data.matched_pages || []).length
-        ? data.matched_pages.map(p => `<div class="card"><strong>Page ${p.page}</strong><div class="meta">${escapeHtml(p.text)}</div></div>`).join("")
-        : `<div class="card"><p>No cached text pages matched Surah ${data.surah} in ${escapeHtml(data.source_pdf || "local Arabic Quran PDF")}.</p></div>`;
-
-      body.innerHTML = `
-        <div class="arabic-box">${escapeHtml(data.arabic)}</div>
-        <div class="meta">${data.verses} verses · ${escapeHtml(data.revelation)} · Source PDF: ${escapeHtml(data.source_pdf || "Not found")}</div>
-        ${data.file_url ? `<div class="actions"><button class="primary" id="open-quran-pdf" type="button">Open Arabic Quran PDF In-Page</button></div>` : ""}
-        ${pagesHtml}`;
-
-      document.getElementById("open-quran-pdf")?.addEventListener("click", () => {
-        openPdfInModal(data.source_pdf);
-      });
+      renderSurahOnlyView(data);
     }
 
     async function copyCitation(fmt) {
@@ -464,6 +546,7 @@
       const params = new URLSearchParams({
         title: state.viewerTitle,
         source: state.viewerUrl || "Al Islam Archive",
+        page: String(state.viewerPage || 1),
         fmt,
       });
       const res = await fetch(`/citations/export?${params.toString()}`);
@@ -540,16 +623,17 @@
       const tab = state.activeTab;
 
       const filteredChapters = state.chapters.filter(c =>
-        !q || `${c.surah} ${c.name} ${c.arabic} ${c.revelation}`.toLowerCase().includes(q)
+        !q || `${c.surah} ${c.name} ${c.transliteration || ""} ${c.arabic} ${c.translation || ""} ${c.revelation || ""}`.toLowerCase().includes(q)
       );
       document.getElementById("quran-status").textContent = `Showing ${filteredChapters.length} of ${state.chapters.length} chapters`;
       document.getElementById("quran-grid").innerHTML = filteredChapters.map(c => `
         <div class="tile">
-          <h4>${c.surah}. ${escapeHtml(c.name)}</h4>
-          <div class="meta">${escapeHtml(c.arabic)} · ${c.verses} verses · ${escapeHtml(c.revelation || "Quran")}</div>
+          <h4>${c.surah}. ${escapeHtml(c.transliteration || c.name)}</h4>
+          <div class="meta">${escapeHtml(c.arabic)} · ${escapeHtml(c.translation || "")}</div>
+          <div class="meta">${c.total_verses || c.verses} verses · ${escapeHtml(c.revelation || "Quran")}</div>
           <div class="actions">
-            <button class="primary" data-surah="${c.surah}">Read In-Page</button>
-            <button data-bm-quran="${c.surah}" data-bm-title="Surah ${c.surah}: ${escapeHtml(c.name)}">Bookmark</button>
+            <button class="primary" data-surah="${c.surah}">Surah Only</button>
+            <button data-bm-quran="${c.surah}" data-bm-title="Surah ${c.surah}: ${escapeHtml(c.transliteration || c.name)}">Bookmark</button>
           </div>
         </div>
       `).join("");
@@ -643,8 +727,10 @@
         renderAll();
       } else if (btn.dataset.surah) {
         openSurahInPage(Number(btn.dataset.surah));
+      } else if (btn.dataset.jumpPdf) {
+        openPdfInModal(btn.dataset.jumpPdf, Number(btn.dataset.jumpPage || 1));
       } else if (btn.dataset.pdf) {
-        openPdfInModal(btn.dataset.pdf);
+        openPdfInModal(btn.dataset.pdf, 1);
       } else if (btn.dataset.focus) {
         setFocusPdf(btn.dataset.focus);
         appendMsg("assistant", `Focused on ${btn.dataset.focus}. Ask your question below.`);
@@ -657,11 +743,20 @@
       }
     });
 
+    document.getElementById("viewer-surah-mode").addEventListener("click", () => {
+      if (state.viewerSurahData) renderSurahOnlyView(state.viewerSurahData);
+    });
+    document.getElementById("viewer-pdf-mode").addEventListener("click", () => {
+      const pdfName = state.viewerPdfFile || state.viewerSurahData?.source_pdf;
+      if (pdfName) openPdfInModal(pdfName, state.viewerPage || 1);
+    });
     document.getElementById("viewer-close").addEventListener("click", closeViewer);
     document.getElementById("viewer-copy-cite").addEventListener("click", () => copyCitation("text"));
     document.getElementById("viewer-copy-bib").addEventListener("click", () => copyCitation("bibtex"));
     document.getElementById("viewer-open-tab").addEventListener("click", () => {
-      if (state.viewerUrl) window.open(state.viewerUrl, "_blank", "noopener");
+      if (!state.viewerUrl) return;
+      const suffix = state.viewerPdfFile ? `#page=${state.viewerPage || 1}` : "";
+      window.open(`${state.viewerUrl}${suffix}`, "_blank", "noopener");
     });
     document.getElementById("viewer-download").addEventListener("click", () => {
       if (state.viewerDownloadUrl) window.open(state.viewerDownloadUrl, "_blank", "noopener");
@@ -748,12 +843,22 @@
       ]);
 
       state.chapters = qRes.chapters || [];
+      state.availableLanguages = qRes.available_languages || [];
       state.pdfs = pRes.files || [];
       state.articles = aRes.articles || [];
       state.videos = vRes.videos || [];
       state.sermons = cRes.sermons || [];
       state.askIslam = cRes.ask_islam || [];
       state.feeds = fRes.items || [];
+
+      if (state.availableLanguages.length) {
+        const langSel = document.getElementById("lang-select");
+        const current = langSel.value || qRes.language || "en";
+        langSel.innerHTML = state.availableLanguages.map(l =>
+          `<option value="${escapeHtml(l.code)}">${escapeHtml(l.nativeName || l.name)} (${escapeHtml(l.code)})</option>`
+        ).join("");
+        langSel.value = current;
+      }
 
       const fillSelect = (id, vals) => {
         const el = document.getElementById(id);
