@@ -707,8 +707,8 @@ def full_friday_sermon_youtube(date_str: str, title: str = "", skip: str = "", o
     clean_title = (title or "").strip()
     queries = [
         f'"{clean_title}" "Friday Sermon" MTA International' if clean_title else f"Friday Sermon {date_str} MTA International",
-        f"Hazrat Khalifatul Masih V Friday Sermon {date_str} full MTA",
-        f"{clean_title} Friday Sermon {date_str} MTA".strip(),
+        f"Hazrat Khalifatul Masih V Friday Sermon {date_str} MTA",
+        f"{clean_title} Friday Sermon MTA".strip(),
     ]
 
     candidates = []
@@ -724,26 +724,34 @@ def full_friday_sermon_youtube(date_str: str, title: str = "", skip: str = "", o
             if cid and cid not in skip_set and cid not in candidates:
                 candidates.append(cid)
 
-    chosen = ""
-    if candidates:
-        idx = max(0, int(offset)) % len(candidates)
-        chosen = candidates[idx]
+    verified = []
+    for cid in candidates[:12]:
+        oembed_url = "https://www.youtube.com/oembed?url=" + urllib.parse.quote(f"https://www.youtube.com/watch?v={cid}", safe="") + "&format=json"
+        ok = False
+        try:
+            req = urllib.request.Request(oembed_url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=4) as resp:
+                ok = (resp.status == 200)
+        except Exception:
+            ok = False
+        if ok:
+            verified.append(cid)
+
+    pool = verified if verified else candidates
+    chosen = pool[max(0, int(offset)) % len(pool)] if pool else ""
 
     search_q = quote_plus(f"{clean_title} Friday Sermon {date_str} MTA International full".strip())
     watch_url = f"https://www.youtube.com/watch?v={chosen}" if chosen else f"https://www.youtube.com/results?search_query={search_q}&sp=EgIQAQ%253D%253D"
-    embed_url = (
-        f"https://www.youtube-nocookie.com/embed/{chosen}?rel=0&autoplay=1&mute=1"
-        if chosen
-        else f"https://www.youtube-nocookie.com/embed?listType=search&list={search_q}&rel=0&autoplay=1&mute=1"
-    )
+    embed_url = f"https://www.youtube-nocookie.com/embed/{chosen}?rel=0&autoplay=1&mute=1" if chosen else ""
+
     return {
         "date": date_str,
         "youtube_id": chosen,
         "watch_url": watch_url,
         "embed_url": embed_url,
-        "count": len(candidates),
+        "verified": bool(verified),
+        "candidates": pool[:8],
     }
-
 if __name__ == "__main__":
     import uvicorn
 

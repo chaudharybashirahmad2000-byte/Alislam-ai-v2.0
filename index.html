@@ -858,24 +858,32 @@
 
         const title = data.title || data.date;
         const skippedIds = new Set();
+        let candidates = [];
+        let candIndex = 0;
         let offset = 0;
         const searchQuery = encodeURIComponent(`${title} Friday Sermon ${dateStr} MTA International full`);
         let watchUrl = `https://www.youtube.com/results?search_query=${searchQuery}&sp=EgIQAQ%253D%253D`;
-        let embedUrl = `https://www.youtube-nocookie.com/embed?listType=search&list=${searchQuery}&rel=0&autoplay=1&mute=1`;
+        let embedUrl = "";
         let ytId = "";
 
         async function resolveFullSermon() {
           const ctrl = new AbortController();
-          const t = setTimeout(() => ctrl.abort(), 5500);
+          const t = setTimeout(() => ctrl.abort(), 6500);
           try {
             const skipParam = Array.from(skippedIds).join(",");
             const url = `/api/friday-sermons/full-youtube/${encodeURIComponent(dateStr)}?title=${encodeURIComponent(title)}&skip=${encodeURIComponent(skipParam)}&offset=${offset}`;
             const rRes = await fetch(url, { credentials: "include", signal: ctrl.signal });
             if (rRes.ok) {
               const rData = await rRes.json();
-              ytId = (rData && rData.youtube_id) || "";
+              if (Array.isArray(rData.candidates) && rData.candidates.length) {
+                candidates = rData.candidates.filter(id => id && !skippedIds.has(id));
+                candIndex = 0;
+              }
+              ytId = (rData && rData.youtube_id) || (candidates[0] || "");
               if (rData && rData.watch_url) watchUrl = rData.watch_url;
-              if (rData && rData.embed_url) embedUrl = rData.embed_url;
+              embedUrl = ytId
+                ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?rel=0&autoplay=1&mute=1`
+                : ((rData && rData.embed_url) || "");
             }
           } catch {} finally {
             clearTimeout(t);
@@ -886,8 +894,9 @@
 
         const fullText = data.text || "";
         const summaryText = fullText.slice(0, 1400) + (fullText.length > 1400 ? "..." : "");
-        const makeEmbed = (src) =>
-          `<iframe id="sermon-yt-frame" src="${escapeHtml(src)}" title="${escapeHtml(title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
+        const makeEmbed = (src) => src
+          ? `<iframe id="sermon-yt-frame" src="${escapeHtml(src)}" title="${escapeHtml(title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`
+          : `<div style="height:100%;display:flex;align-items:center;justify-content:center;padding:18px;color:#eef5ef;font-size:14px;text-align:center;">No embeddable video returned by server for ${escapeHtml(dateStr)}. Click Next Match or use YouTube Link.</div>`;
 
         reader.innerHTML = `
           <div class="sermon-stage">
@@ -925,6 +934,14 @@
 
         const cycleMatch = async () => {
           if (ytId) skippedIds.add(ytId);
+          candIndex += 1;
+          if (candIndex < candidates.length) {
+            ytId = candidates[candIndex];
+            watchUrl = `https://www.youtube.com/watch?v=${ytId}`;
+            embedUrl = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?rel=0&autoplay=1&mute=1`;
+            syncPlayer();
+            return;
+          }
           offset += 1;
           const btn = document.getElementById("next-yt-match");
           if (btn) btn.textContent = "Searching...";
