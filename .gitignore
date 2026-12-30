@@ -6,3 +6,5 @@
 *.db-shm
 alislam_index.json
 pdf_text_cache.json
+
+pdfs/surahs_backup/
