@@ -162,13 +162,22 @@
       cursor: pointer;
     }
     .mode-btn.active { background: var(--green); color: #fff; }
-    .ayah-ar { font-size: 25px; line-height: 2.05; direction: rtl; text-align: right; color: var(--text); }
+    .ayah-ar {
+      font-family: "AlQalam Quran Majeed", "PDMS Saleem QuranFont", "Noto Naskh Arabic", "Traditional Arabic", serif;
+      font-size: 30px;
+      line-height: 2.15;
+      direction: rtl;
+      unicode-bidi: isolate;
+      text-align: right;
+      color: var(--text);
+    }
     .ayah-en { color: var(--muted); margin: 4px 0 14px; border-bottom: 1px solid #eef3ee; padding-bottom: 10px; }
-    .pdf-list a {
+    .pdf-list a, .sermon-item {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 11px 14px;
+      gap: 12px;
+      padding: 12px 14px;
       border: 1px solid var(--border);
       border-radius: 10px;
       margin-bottom: 8px;
@@ -176,11 +185,45 @@
       text-decoration: none;
       font-weight: 600;
       background: #f9fcf9;
+      cursor: pointer;
+    }
+    .sermon-item:hover, .pdf-list a:hover {
+      border-color: var(--green);
+      background: #eef6ef;
+    }
+    .sermon-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      text-align: left;
+    }
+    .sermon-date {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .sermon-excerpt {
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 400;
     }
     .pdf-tag {
       font-size: 12px;
       color: var(--muted);
       font-weight: 500;
+      white-space: nowrap;
+    }
+    .sermon-reader {
+      margin-top: 16px;
+      border-top: 1px solid var(--border);
+      padding-top: 16px;
+    }
+    .sermon-text {
+      white-space: pre-wrap;
+      line-height: 1.85;
+      font-size: 16px;
+      color: var(--text);
+      margin-top: 12px;
     }
     .fab-ai {
       position: fixed;
@@ -289,19 +332,10 @@
       .grid-reader { grid-template-columns: 1fr; }
       .nav-group.collapsed { display: none; }
     }
-        .ayah-ar {
-      font-family: "AlQalam Quran Majeed", "PDMS Saleem QuranFont", "Noto Naskh Arabic", "Traditional Arabic", serif;
-      font-size: 30px;
-      line-height: 2.15;
-      direction: rtl;
-      unicode-bidi: isolate;
-    }
-
   </style>
-      <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@500;600;700&display=swap" rel="stylesheet">
-
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
   <header>
@@ -354,14 +388,14 @@
       <div class="section-card" data-open-tab="videos">
         <div class="section-row">
           <h2>Videos</h2>
-          <span>Lectures, documentaries &amp; talks</span>
+          <span>Lectures, documentaries &amp; talks (strictly separated from sermons)</span>
         </div>
       </div>
 
       <div class="section-card" data-open-tab="sermons">
         <div class="section-row">
           <h2>Friday Sermons</h2>
-          <span>Khutbah archives &amp; collections</span>
+          <span id="home-sermon-summary">Khutbah JSON archive (isolated from videos)</span>
         </div>
       </div>
 
@@ -406,8 +440,13 @@
 
     <section id="tab-sermons" class="hidden">
       <div class="section-card">
-        <h2>Friday Sermons</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+          <h2 style="margin:0;">Friday Sermons</h2>
+          <span id="sermons-count" class="pdf-tag">Loading...</span>
+        </div>
+        <div id="sermon-years" class="mode-bar" style="margin-top:12px;"></div>
         <div id="sermons-list" class="pdf-list"></div>
+        <div id="sermon-reader" class="sermon-reader hidden"></div>
       </div>
     </section>
 
@@ -456,10 +495,16 @@
       activeSurah: 3,
       surahs: [],
       catalog: [],
+      videos: [],
+      sermons: [],
+      sermonYears: [],
+      selectedSermonYear: null,
+      activeSermonDate: null,
       searchQuery: "",
       busy: false,
     };
     const surahCache = new Map();
+    const sermonCache = new Map();
 
     const statusPill = document.getElementById("status-pill");
     const surahReader = document.getElementById("surah-reader");
@@ -540,6 +585,8 @@
         state.surahMode = "json";
         syncSurahModeButtons();
         openSurah(state.activeSurah);
+      } else if (tabName === "sermons") {
+        loadSermons(state.selectedSermonYear);
       }
     }
 
@@ -631,11 +678,148 @@
       }
     }
 
+    function renderVideoList() {
+      const q = state.searchQuery.trim().toLowerCase();
+      const items = (state.videos || []).filter(v => {
+        if (!v || v.category === "friday_sermon") return false;
+        const hay = `${v.title || ""} ${v.speaker || ""} ${v.date || ""}`.toLowerCase();
+        return !q || hay.includes(q);
+      });
+      const box = document.getElementById("videos-list");
+      if (!items.length) {
+        box.innerHTML = `<p style="color:var(--muted);">No video entries in videos.json${q ? " matching your search" : ""}. Friday Sermons are kept separate.</p>`;
+        return;
+      }
+      box.innerHTML = items.map(v => {
+        const href = v.url || v.watch_url || "#";
+        return `
+          <a href="${escapeHtml(href)}" target="_blank" rel="noopener">
+            <div class="sermon-meta">
+              <span>${escapeHtml(v.title || "Untitled Video")}</span>
+              <span class="sermon-excerpt">${escapeHtml(v.speaker || v.date || "Video")}</span>
+            </div>
+            <span class="pdf-tag">Video</span>
+          </a>
+        `;
+      }).join("");
+    }
+
+    function renderSermonYears() {
+      const wrap = document.getElementById("sermon-years");
+      const years = state.sermonYears || [];
+      if (!years.length) {
+        wrap.innerHTML = "";
+        return;
+      }
+      const buttons = [
+        `<button class="mode-btn ${state.selectedSermonYear === null ? "active" : ""}" data-year="" type="button">All Years</button>`,
+        ...years.map(y => `<button class="mode-btn ${state.selectedSermonYear === y ? "active" : ""}" data-year="${y}" type="button">${y}</button>`)
+      ];
+      wrap.innerHTML = buttons.join("");
+      wrap.querySelectorAll("button[data-year]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const val = btn.dataset.year ? Number(btn.dataset.year) : null;
+          loadSermons(val);
+        });
+      });
+    }
+
+    function renderSermonsList() {
+      const q = state.searchQuery.trim().toLowerCase();
+      const listEl = document.getElementById("sermons-list");
+      const countEl = document.getElementById("sermons-count");
+
+      const items = (state.sermons || []).filter(s => {
+        if (s.category && s.category !== "friday_sermon") return false;
+        const hay = `${s.date || ""} ${s.title || ""} ${s.excerpt || ""}`.toLowerCase();
+        return !q || hay.includes(q);
+      });
+
+      countEl.textContent = `${items.length} sermon${items.length === 1 ? "" : "s"}`;
+      if (!items.length) {
+        listEl.innerHTML = `<p style="color:var(--muted);">No Friday Sermon JSON files found for this filter.</p>`;
+        return;
+      }
+
+      listEl.innerHTML = items.map(s => `
+        <div class="sermon-item" data-date="${escapeHtml(s.date)}">
+          <div class="sermon-meta">
+            <span class="sermon-date">${escapeHtml(s.date)}</span>
+            <span>${escapeHtml(s.title || s.date)}</span>
+            <span class="sermon-excerpt">${escapeHtml(s.excerpt || "")}</span>
+          </div>
+          <span class="pdf-tag">Sermon JSON</span>
+        </div>
+      `).join("");
+
+      listEl.querySelectorAll(".sermon-item").forEach(el => {
+        el.addEventListener("click", () => openSermon(el.dataset.date));
+      });
+    }
+
+    async function openSermon(dateStr) {
+      if (!dateStr) return;
+      state.activeSermonDate = dateStr;
+      const reader = document.getElementById("sermon-reader");
+      reader.classList.remove("hidden");
+      reader.innerHTML = `<p style="color:var(--muted);">Loading Friday Sermon ${escapeHtml(dateStr)}...</p>`;
+
+      try {
+        let data = sermonCache.get(dateStr);
+        if (!data) {
+          const res = await fetch(`/api/friday-sermons/sermon/${encodeURIComponent(dateStr)}`, { credentials: "include" });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          data = await res.json();
+          sermonCache.set(dateStr, data);
+        }
+        const sourceLink = data.url
+          ? `<a href="${escapeHtml(data.url)}" target="_blank" rel="noopener" style="font-size:14px;color:var(--green-dark);">Source on Al Islam ↗</a>`
+          : "";
+        reader.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;">
+            <div>
+              <div class="sermon-date">${escapeHtml(data.date)}</div>
+              <h3 style="margin:4px 0 0;color:var(--green-dark);">${escapeHtml(data.title || data.date)}</h3>
+            </div>
+            ${sourceLink}
+          </div>
+          <div class="sermon-text">${escapeHtml(data.text || "")}</div>
+        `;
+      } catch (err) {
+        reader.innerHTML = `<p style="color:#7f1d1d;">Could not load sermon ${escapeHtml(dateStr)}: ${escapeHtml(err.message)}</p>`;
+      }
+    }
+
+    async function loadSermons(year = null) {
+      state.selectedSermonYear = year;
+      const params = new URLSearchParams();
+      if (year !== null) params.set("year", String(year));
+      if (state.searchQuery.trim()) params.set("q", state.searchQuery.trim());
+      const qs = params.toString() ? `?${params.toString()}` : "";
+
+      try {
+        const res = await fetch(`/api/friday-sermons${qs}`, { credentials: "include" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        state.sermons = data.sermons || [];
+        if (Array.isArray(data.years) && data.years.length) {
+          state.sermonYears = data.years;
+        }
+        document.getElementById("home-sermon-summary").textContent =
+          `${state.sermons.length} sermons loaded • isolated from videos`;
+      } catch {
+        state.sermons = [];
+      }
+      renderSermonYears();
+      renderSermonsList();
+    }
+
     function renderCatalogLists() {
       const q = state.searchQuery.trim().toLowerCase();
       const source = (state.catalog && state.catalog.length) ? state.catalog : FALLBACK_PDFS;
       const pdfs = source.filter(x => {
         const name = (x.name || "").toLowerCase();
+        if (name.includes("friday_sermons/")) return false;
         return name.endsWith(".pdf") && (!q || name.includes(q));
       });
       const makeLinks = (arr) => arr.length
@@ -648,8 +832,8 @@
 
       document.getElementById("library-list").innerHTML = makeLinks(pdfs);
       document.getElementById("articles-list").innerHTML = makeLinks(pdfs.filter(f => !/quran/i.test(f.name)));
-      document.getElementById("sermons-list").innerHTML = makeLinks(pdfs.filter(f => /sermon|khutbah|malfuzat/i.test(f.name)));
-      document.getElementById("videos-list").innerHTML = `<p style="color:var(--muted);">Check videos.json or search from the top bar.</p>`;
+      renderVideoList();
+      renderSermonsList();
     }
 
     function appendBubble(role, text) {
@@ -692,7 +876,11 @@
     document.getElementById("search-btn").addEventListener("click", () => {
       state.searchQuery = document.getElementById("global-search").value;
       renderCatalogLists();
-      setTab("library");
+      if (state.tab === "sermons") {
+        loadSermons(state.selectedSermonYear);
+      } else {
+        setTab("library");
+      }
     });
 
     document.getElementById("google-search-btn").addEventListener("click", () => {
@@ -778,17 +966,31 @@
 
     (async function init() {
       try {
-        const [sRes, cRes] = await Promise.all([
+        const [sRes, cRes, vRes, fRes] = await Promise.all([
           fetch("/api/surahs", { credentials: "include" }),
           fetch("/api/catalog", { credentials: "include" }),
+          fetch("/videos.json", { credentials: "include" }).catch(() => null),
+          fetch("/api/friday-sermons", { credentials: "include" }).catch(() => null),
         ]);
-        if (sRes.ok) {
+        if (sRes && sRes.ok) {
           const sData = await sRes.json();
           state.surahs = sData.surahs || [];
         }
-        if (cRes.ok) {
+        if (cRes && cRes.ok) {
           const cData = await cRes.json();
           state.catalog = cData.files || [];
+        }
+        if (vRes && vRes.ok) {
+          const vData = await vRes.json();
+          const rawVideos = Array.isArray(vData) ? vData : (vData.videos || vData.items || []);
+          state.videos = rawVideos.filter(v => v && v.category !== "friday_sermon");
+        }
+        if (fRes && fRes.ok) {
+          const fData = await fRes.json();
+          state.sermons = fData.sermons || [];
+          state.sermonYears = fData.years || [];
+          document.getElementById("home-sermon-summary").textContent =
+            `${state.sermons.length} sermons loaded • isolated from videos`;
         }
       } catch {}
 
@@ -797,7 +999,8 @@
       }
       renderSurahButtons();
       renderCatalogLists();
-      statusPill.textContent = `Surahs: ${state.surahs.length}`;
+      renderSermonYears();
+      statusPill.textContent = `Surahs: ${state.surahs.length} • Sermons: ${state.sermons.length}`;
     })();
   </script>
 </body>

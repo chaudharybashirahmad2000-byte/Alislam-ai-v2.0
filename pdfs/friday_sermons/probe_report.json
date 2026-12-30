@@ -1,0 +1,17 @@
+{
+  "fs_js_status": 200,
+  "archives_status": 200,
+  "archives_final_url": "https://www.alislam.org/friday-sermon/archives/",
+  "discovered_refs": [
+    "https://ajax.googleapis.com/ajax/libs/jqueryui/1.12.1/jquery-ui.min.js",
+    "https://ajax.googleapis.com/ajax/libs/jqueryui/1.12.1/themes/smoothness/jquery-ui.css",
+    "https://api.whatsapp.com/send?text=Yearly",
+    "https://www.alislam.org/friday-sermon/Friday-Sermon.jpg",
+    "https://www.alislam.org/friday-sermon/archives/",
+    "https://www.facebook.com/sharer/sharer.php?u=https://www.alislam.org/friday-sermon/archives/&amp;src=sdkpreparse"
+  ],
+  "saved_files": [
+    "pdfs\\friday_sermons\\2026\\2026-12-25.json"
+  ],
+  "skipped_statuses": {}
+}

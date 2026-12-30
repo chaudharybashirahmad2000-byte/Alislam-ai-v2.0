@@ -2,6 +2,7 @@
 import hmac
 import json
 import os
+import re
 import secrets
 import sqlite3
 import time
@@ -19,6 +20,7 @@ from pydantic import BaseModel, Field
 BASE_DIR = Path(__file__).resolve().parent
 PDFS_DIR = BASE_DIR / "pdfs"
 SURAHS_DIR = PDFS_DIR / "surahs"
+SERMONS_DIR = PDFS_DIR / "friday_sermons"
 STATIC_DIR = BASE_DIR / "static"
 INDEX_FILE = BASE_DIR / "index.html"
 CATALOG_FILE = BASE_DIR / "catalog.json"
@@ -33,6 +35,8 @@ OLLAMA_URL = os.environ.get("OLLAMA_URL", "").strip()
 OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "llama3.2").strip()
 
 _SURAH_CACHE: Dict[int, Dict[str, Any]] = {}
+_SERMON_CACHE: Dict[str, Dict[str, Any]] = {}
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 def init_db() -> None:
@@ -93,10 +97,41 @@ def get_or_create_user_id(request: Request, response: Response) -> str:
     return uid
 
 
+def _is_friday_sermon_path(path: Path) -> bool:
+    return "friday_sermons" in {part.lower() for part in path.parts}
+
+
+def _load_sermon_file(path: Path) -> Dict[str, Any]:
+    cache_key = str(path.resolve())
+    if cache_key in _SERMON_CACHE:
+        return _SERMON_CACHE[cache_key]
+    raw = json.loads(path.read_text(encoding="utf-8-sig"))
+    date_str = str(raw.get("date") or path.stem)
+    year_val = raw.get("year")
+    if not isinstance(year_val, int):
+        year_val = int(date_str[:4]) if date_str[:4].isdigit() else 0
+    text_str = str(raw.get("text") or "")
+    record = {
+        "id": date_str,
+        "date": date_str,
+        "year": year_val,
+        "category": "friday_sermon",
+        "media_type": "text",
+        "title": str(raw.get("title") or date_str),
+        "url": raw.get("url", ""),
+        "text": text_str,
+        "excerpt": text_str[:280],
+        "path": path.relative_to(BASE_DIR).as_posix(),
+    }
+    _SERMON_CACHE[cache_key] = record
+    return record
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
     SURAHS_DIR.mkdir(parents=True, exist_ok=True)
+    SERMONS_DIR.mkdir(parents=True, exist_ok=True)
     app.state.http = httpx.AsyncClient(
         timeout=httpx.Timeout(connect=4.0, read=45.0, write=10.0, pool=5.0),
         limits=httpx.Limits(max_connections=50, max_keepalive_connections=15),
@@ -139,8 +174,17 @@ def _load_surah_json(num: int) -> Dict[str, Any]:
 
 @app.api_route("/healthz", methods=["GET", "HEAD"])
 async def healthz() -> Dict[str, Any]:
-    count = len(list(SURAHS_DIR.glob("surah_*.json"))) if SURAHS_DIR.is_dir() else 0
-    return {"ok": True, "surahs_available": count}
+    surah_count = len(list(SURAHS_DIR.glob("surah_*.json"))) if SURAHS_DIR.is_dir() else 0
+    sermon_count = (
+        sum(1 for p in SERMONS_DIR.rglob("*.json") if p.is_file() and DATE_RE.match(p.stem))
+        if SERMONS_DIR.is_dir()
+        else 0
+    )
+    return {
+        "ok": True,
+        "surahs_available": surah_count,
+        "friday_sermons_available": sermon_count,
+    }
 
 
 @app.api_route("/", methods=["GET", "HEAD"])
@@ -188,6 +232,77 @@ async def list_surahs() -> Dict[str, Any]:
     return {"count": len(items), "surahs": items}
 
 
+@app.get("/api/friday-sermons")
+async def list_friday_sermons(
+    year: Optional[int] = Query(default=None, ge=1889, le=2100),
+    q: Optional[str] = Query(default=None, max_length=200),
+) -> Dict[str, Any]:
+    if not SERMONS_DIR.is_dir():
+        return {"category": "friday_sermon", "years": [], "count": 0, "sermons": []}
+
+    years_found = sorted(
+        {
+            int(p.parent.name)
+            for p in SERMONS_DIR.rglob("*.json")
+            if p.is_file() and p.parent.name.isdigit() and DATE_RE.match(p.stem)
+        },
+        reverse=True,
+    )
+
+    search_term = (q or "").strip().lower()
+    items: List[Dict[str, Any]] = []
+
+    for p in sorted(SERMONS_DIR.rglob("*.json"), reverse=True):
+        if not p.is_file() or not DATE_RE.match(p.stem):
+            continue
+        if year is not None and p.parent.name != str(year):
+            continue
+        try:
+            rec = _load_sermon_file(p)
+        except Exception:
+            continue
+        if search_term and search_term not in rec["title"].lower() and search_term not in rec["text"].lower():
+            continue
+        items.append(
+            {
+                "id": rec["id"],
+                "date": rec["date"],
+                "year": rec["year"],
+                "category": "friday_sermon",
+                "media_type": "text",
+                "title": rec["title"],
+                "url": rec["url"],
+                "excerpt": rec["excerpt"],
+                "path": rec["path"],
+            }
+        )
+
+    return {
+        "category": "friday_sermon",
+        "years": years_found,
+        "count": len(items),
+        "sermons": items,
+    }
+
+
+@app.get("/api/friday-sermons/{year}")
+async def list_friday_sermons_by_year(year: int) -> Dict[str, Any]:
+    if year < 1889 or year > 2100:
+        raise HTTPException(status_code=400, detail="Invalid year")
+    return await list_friday_sermons(year=year)
+
+
+@app.get("/api/friday-sermons/sermon/{date_str}")
+async def get_friday_sermon(date_str: str) -> Dict[str, Any]:
+    if not DATE_RE.match(date_str):
+        raise HTTPException(status_code=400, detail="Date must be YYYY-MM-DD")
+    root = SERMONS_DIR.resolve()
+    target = (root / date_str[:4] / f"{date_str}.json").resolve()
+    if root not in target.parents or not target.is_file():
+        raise HTTPException(status_code=404, detail="Friday sermon not found")
+    return _load_sermon_file(target)
+
+
 @app.get("/api/catalog")
 async def catalog() -> Dict[str, Any]:
     files: List[Dict[str, Any]] = []
@@ -197,9 +312,18 @@ async def catalog() -> Dict[str, Any]:
         for p in sorted(PDFS_DIR.rglob("*")):
             if not p.is_file() or p.suffix.lower() != ".pdf":
                 continue
+            if _is_friday_sermon_path(p):
+                continue
             rel = p.relative_to(PDFS_DIR).as_posix()
             seen.add(rel.lower())
-            files.append({"name": rel, "size": p.stat().st_size, "exists": True})
+            files.append(
+                {
+                    "name": rel,
+                    "size": p.stat().st_size,
+                    "exists": True,
+                    "category": "book_pdf",
+                }
+            )
 
     if CATALOG_FILE.is_file():
         try:
@@ -210,10 +334,17 @@ async def catalog() -> Dict[str, Any]:
                 if not name or not name.lower().endswith(".pdf"):
                     continue
                 clean = name.lstrip("./")
-                if clean.lower() in seen:
+                if "friday_sermons" in clean.lower() or clean.lower() in seen:
                     continue
                 seen.add(clean.lower())
-                files.append({"name": clean, "size": entry.get("size", 0) if isinstance(entry, dict) else 0, "exists": False})
+                files.append(
+                    {
+                        "name": clean,
+                        "size": entry.get("size", 0) if isinstance(entry, dict) else 0,
+                        "exists": False,
+                        "category": "book_pdf",
+                    }
+                )
         except Exception:
             pass
 
@@ -225,13 +356,24 @@ async def audit_sha256() -> Dict[str, Any]:
     hashes: Dict[str, str] = {}
     if PDFS_DIR.is_dir():
         for p in sorted(PDFS_DIR.rglob("*.pdf")):
+            if _is_friday_sermon_path(p):
+                continue
             h = hashlib.sha256()
             with p.open("rb") as fh:
                 for chunk in iter(lambda: fh.read(65536), b""):
                     h.update(chunk)
             hashes[p.relative_to(PDFS_DIR).as_posix()] = h.hexdigest()
     surah_count = len(list(SURAHS_DIR.glob("surah_*.json"))) if SURAHS_DIR.is_dir() else 0
-    return {"surah_json_count": surah_count, "pdfs": hashes}
+    sermon_count = (
+        sum(1 for p in SERMONS_DIR.rglob("*.json") if p.is_file() and DATE_RE.match(p.stem))
+        if SERMONS_DIR.is_dir()
+        else 0
+    )
+    return {
+        "surah_json_count": surah_count,
+        "friday_sermon_count": sermon_count,
+        "pdfs": hashes,
+    }
 
 
 @app.get("/pdfs/{filename:path}")
