@@ -6,881 +6,286 @@
   <title>Al Islam Archive HUD</title>
   <style>
     :root {
-      --bg: #f3f6f4;
-      --surface: #ffffff;
-      --surface-alt: #eef3f0;
-      --ink: #13221a;
-      --muted: #516359;
-      --accent: #1b6b43;
-      --accent-ink: #ffffff;
-      --border: #d4dfd8;
+      --bg: #0b1110;
+      --panel: #121c1a;
+      --panel-2: #182623;
+      --text: #eef5f2;
+      --muted: #9bb0a8;
+      --accent: #22c55e;
+      --border: #273b36;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       background: var(--bg);
-      color: var(--ink);
-    }
-    header {
-      background: var(--accent);
-      color: var(--accent-ink);
-      padding: 14px 20px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      align-items: center;
-      justify-content: space-between;
-      position: sticky;
-      top: 0;
-      z-index: 20;
-    }
-    .brand { font-weight: 700; font-size: 1.1rem; }
-    .search-bar {
-      display: flex;
-      gap: 8px;
-      flex: 1 1 360px;
-      max-width: 620px;
-    }
-    .search-bar input {
-      width: 100%;
-      padding: 9px 12px;
-      border-radius: 8px;
-      border: none;
-      font-size: 0.95rem;
-    }
-    .layout {
+      color: var(--text);
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 390px;
-      gap: 16px;
-      padding: 16px 20px;
-      align-items: start;
+      grid-template-columns: 300px 1fr 360px;
+      height: 100vh;
     }
-    @media (max-width: 980px) {
-      .layout { grid-template-columns: 1fr; }
-    }
-    .card {
-      background: var(--surface);
+    aside, main, section { overflow-y: auto; padding: 14px; border-right: 1px solid var(--border); }
+    section { border-right: none; display: flex; flex-direction: column; }
+    input, button {
+      background: var(--panel-2);
+      color: var(--text);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px;
-      margin-bottom: 16px;
-    }
-    .hero {
-      background: linear-gradient(135deg, #165c39, #247c50);
-      color: #fff;
-      border-radius: 14px;
-      padding: 20px;
-      margin-bottom: 16px;
-    }
-    .menu-bar, .facets, .actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin: 10px 0;
-      align-items: center;
-    }
-    button, select {
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--ink);
       border-radius: 8px;
-      padding: 7px 11px;
-      font-size: 0.88rem;
+      padding: 8px 10px;
+      font-size: 14px;
+    }
+    button { cursor: pointer; }
+    button.primary { background: var(--accent); color: #06210f; font-weight: 600; border: none; }
+    .surah-item {
+      padding: 8px 10px;
+      border-radius: 8px;
+      margin-bottom: 6px;
+      background: var(--panel);
       cursor: pointer;
-    }
-    button.primary, button.active-nav {
-      background: var(--accent);
-      color: var(--accent-ink);
-      border-color: var(--accent);
-      font-weight: 600;
-    }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
-      gap: 12px;
-    }
-    .tile {
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
-      background: var(--surface-alt);
-    }
-    .tile h4 { margin: 0 0 4px; font-size: 0.98rem; }
-    .meta { color: var(--muted); font-size: 0.82rem; margin-bottom: 8px; }
-    .pill {
-      display: inline-block;
-      background: #dff0e7;
-      color: #145333;
-      border-radius: 999px;
-      padding: 2px 8px;
-      font-size: 0.76rem;
-      font-weight: 600;
-    }
-    .ai-panel {
-      position: sticky;
-      top: 76px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px;
       display: flex;
-      flex-direction: column;
-      gap: 10px;
-      max-height: calc(100vh - 96px);
-    }
-    .chat-log {
-      flex: 1;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      padding: 8px;
-      background: var(--surface-alt);
-      border-radius: 8px;
-      min-height: 240px;
-    }
-    .msg { padding: 9px 11px; border-radius: 8px; white-space: pre-wrap; font-size: 0.9rem; }
-    .msg.user { background: #d9efe3; align-self: flex-end; max-width: 92%; }
-    .msg.assistant { background: #fff; border: 1px solid var(--border); }
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.55);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      z-index: 50;
-    }
-    .modal-backdrop.open { display: flex; }
-    .modal {
-      background: var(--surface);
-      border-radius: 12px;
-      width: min(1040px, 100%);
-      height: min(86vh, 820px);
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-    }
-    .modal-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
       justify-content: space-between;
-      padding: 10px 14px;
-      border-bottom: 1px solid var(--border);
-      background: var(--surface-alt);
-    }
-    .modal-body { flex: 1; overflow: auto; padding: 12px; }
-    .modal-body embed, .modal-body iframe { width: 100%; height: 100%; border: 0; }
-    .arabic-box {
-      font-size: 1.7rem;
-      direction: rtl;
-      text-align: right;
-      background: var(--surface-alt);
-      padding: 14px;
-      border-radius: 8px;
-      margin-bottom: 10px;
-    }
-    .surah-banner {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
       align-items: center;
-      justify-content: space-between;
-      background: #e8f3ed;
-      border: 1px solid #c3dccf;
-      border-radius: 10px;
-      padding: 10px 12px;
-      margin-bottom: 12px;
     }
-    .page-excerpt {
-      border: 1px solid var(--border);
+    .surah-item:hover, .surah-item.active { outline: 1px solid var(--accent); }
+    .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+    .arabic { font-size: 24px; line-height: 2; direction: rtl; text-align: right; }
+    .translation { color: var(--muted); margin: 4px 0 14px; }
+    .error-box {
+      border: 1px solid #7f1d1d;
+      background: #2a1215;
+      color: #fecaca;
+      padding: 12px 14px;
       border-radius: 10px;
-      padding: 12px;
-      margin-bottom: 10px;
-      background: #fff;
-      white-space: pre-wrap;
-      line-height: 1.5;
     }
-    .qa-item {
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
-      margin-bottom: 10px;
-      background: var(--surface-alt);
+    .chat-log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+    .msg { padding: 10px; border-radius: 10px; white-space: pre-wrap; font-size: 14px; }
+    .msg.user { background: #1c332b; align-self: flex-end; max-width: 90%; }
+    .msg.assistant { background: var(--panel); align-self: flex-start; max-width: 95%; }
+    .chat-form { display: flex; gap: 8px; }
+    .chat-form input { flex: 1; }
+    @media (max-width: 960px) {
+      body { grid-template-columns: 1fr; height: auto; }
+      aside, main, section { border-right: none; border-bottom: 1px solid var(--border); max-height: 70vh; }
     }
   </style>
 </head>
 <body>
-  <header>
-    <div class="brand">Al Islam Archive HUD</div>
-    <div class="search-bar">
-      <input id="global-search" type="search" placeholder="Search 114 Surahs, translations, PDFs, articles, videos, sermons..." />
+  <aside>
+    <h3>Surahs (114)</h3>
+    <input id="search" placeholder="Search Surah..." style="width:100%;margin-bottom:10px;" />
+    <div id="surah-list"></div>
+  </aside>
+
+  <main>
+    <div class="toolbar">
+      <button id="mode-json" class="primary">Surah Only (JSON)</button>
+      <button id="mode-pdf">Jump to PDF Page</button>
+      <span id="status" style="color:var(--muted);"></span>
     </div>
-    <select id="lang-select" title="Quran & AI language">
-      <option value="en">English (en)</option>
-      <option value="ar">العربية (ar)</option>
-      <option value="bn">বাংলা (bn)</option>
-      <option value="es">Español (es)</option>
-      <option value="fr">Français (fr)</option>
-      <option value="id">Bahasa Indonesia (id)</option>
-      <option value="ru">Русский (ru)</option>
-      <option value="sv">Svenska (sv)</option>
-      <option value="tr">Türkçe (tr)</option>
-      <option value="ur">اردو (ur)</option>
-      <option value="zh">中文 (zh)</option>
-      <option value="transliteration">Transliteration</option>
-    </select>
-  </header>
-
-  <main class="layout">
-    <section>
-      <div class="hero">
-        <h1 style="margin:0 0 6px;">Al Islam Digital Archive</h1>
-        <p style="margin:0;opacity:.92;">Surah-isolated reader, matched PDF page jump, 114-Surah index, articles, videos, sermons, feeds &amp; always-on web AI.</p>
-      </div>
-
-      <div class="card">
-        <nav class="menu-bar" aria-label="Archive Sections">
-          <button class="active-nav" data-tab="all">All</button>
-          <button data-tab="quran">Quran (114)</button>
-          <button data-tab="library">PDF Library</button>
-          <button data-tab="articles">Articles</button>
-          <button data-tab="videos">Videos</button>
-          <button data-tab="sermons">Sermons</button>
-          <button data-tab="ask-islam">Ask Islam</button>
-          <button data-tab="feeds">Feeds &amp; Sync</button>
-          <button data-tab="bookmarks">Bookmarks</button>
-        </nav>
-
-        <div class="facets">
-          <select id="facet-author"><option value="">All Authors / Speakers</option></select>
-          <select id="facet-year"><option value="">All Years</option></select>
-          <select id="facet-collection"><option value="">All Collections</option></select>
-          <select id="facet-lang"><option value="">All Content Languages</option></select>
-          <button id="facet-reset" type="button">Reset Filters</button>
-        </div>
-      </div>
-
-      <div class="card" id="quran-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-          <h3 style="margin:0;">Holy Quran &amp; Chapters</h3>
-          <span id="quran-status" class="meta" style="margin:0;">Loading chapters...</span>
-        </div>
-        <div id="quran-grid" class="grid" style="margin-top:10px;"></div>
-      </div>
-
-      <div class="card" id="library-card">
-        <h3 style="margin-top:0;">PDF Library</h3>
-        <div id="pdf-grid" class="grid"></div>
-      </div>
-
-      <div class="card" id="articles-card">
-        <h3 style="margin-top:0;">Articles &amp; Periodicals</h3>
-        <div id="articles-grid" class="grid"></div>
-      </div>
-
-      <div class="card" id="videos-card">
-        <h3 style="margin-top:0;">Videos &amp; MTA</h3>
-        <div id="videos-grid" class="grid"></div>
-      </div>
-
-      <div class="card" id="sermons-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-          <h3 style="margin:0;">Friday Sermons Archive</h3>
-          <select id="sermon-year"><option value="">All Sermon Years</option></select>
-        </div>
-        <div id="sermons-grid" class="grid" style="margin-top:10px;"></div>
-      </div>
-
-      <div class="card" id="ask-islam-card">
-        <h3 style="margin-top:0;">Ask Islam Q&amp;A</h3>
-        <div id="ask-islam-list" class="meta">Loading Q&amp;A...</div>
-      </div>
-
-      <div class="card" id="feeds-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-          <h3 style="margin:0;">Live Feeds &amp; Watch Sync</h3>
-          <div class="actions" style="margin:0;">
-            <span id="sync-status" class="meta" style="margin:0;">Checking sync...</span>
-            <button id="sync-now-btn" class="primary" type="button">Sync Now</button>
-          </div>
-        </div>
-        <div id="feeds-list" class="grid" style="margin-top:10px;"></div>
-      </div>
-
-      <div class="card" id="bookmarks-card">
-        <h3 style="margin-top:0;">Bookmarks &amp; Reading Progress</h3>
-        <div id="progress-list" class="meta" style="margin-bottom:10px;"></div>
-        <div id="bookmarks-list" class="meta">No bookmarks saved yet.</div>
-      </div>
-    </section>
-
-    <aside class="ai-panel">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-        <div>
-          <strong>Archive AI</strong>
-          <div id="ai-focus" class="meta" style="margin:0;">Focus: All archive PDFs</div>
-        </div>
-        <button id="new-chat-btn" type="button">New Chat</button>
-      </div>
-      <div class="facets">
-        <label><input type="checkbox" id="compare-all" /> Compare all PDFs</label>
-        <label title="Always enabled on this site">
-          <input type="checkbox" id="include-web" checked disabled /> Include web <span class="pill">ALWAYS ON</span>
-        </label>
-      </div>
-      <select id="session-select" title="Recent sessions">
-        <option value="">Current Session</option>
-      </select>
-      <div id="chat-log" class="chat-log"></div>
-      <form id="ai-form" style="display:flex;gap:8px;">
-        <input id="ai-input" type="text" placeholder="Ask about the focused PDF, Surah, or web..." style="flex:1;padding:9px 10px;border:1px solid var(--border);border-radius:8px;" required />
-        <button class="primary" type="submit">Send</button>
-      </form>
-    </aside>
+    <div id="reader"></div>
   </main>
 
-  <div id="viewer-modal" class="modal-backdrop">
-    <div class="modal">
-      <div class="modal-bar">
-        <strong id="viewer-title">Reader</strong>
-        <div class="actions" style="margin:0;">
-          <button id="viewer-surah-mode" type="button">Surah Only</button>
-          <button id="viewer-pdf-mode" type="button">Jump to PDF Page</button>
-          <button id="viewer-copy-cite" type="button">Copy Citation</button>
-          <button id="viewer-copy-bib" type="button">BibTeX</button>
-          <button id="viewer-open-tab" type="button">Open Tab</button>
-          <button id="viewer-download" type="button">Download</button>
-          <button id="viewer-close" type="button">Close</button>
-        </div>
-      </div>
-      <div id="viewer-body" class="modal-body"></div>
+  <section>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <h3 style="margin:0;">My AI History</h3>
+      <button id="clear-history">Clear</button>
     </div>
-  </div>
+    <div id="chat-log" class="chat-log"></div>
+    <form id="chat-form" class="chat-form">
+      <input id="chat-input" placeholder="Ask about this Surah..." required />
+      <button class="primary" type="submit">Send</button>
+    </form>
+  </section>
 
-  <script nonce="__CSP_NONCE__">
-    const ALWAYS_INCLUDE_WEB = true;
-    const state = {
-      chapters: [],
-      availableLanguages: [],
-      pdfs: [],
-      articles: [],
-      videos: [],
-      sermons: [],
-      askIslam: [],
-      feeds: [],
-      focusedPdf: null,
-      sessionId: "hud-" + Math.random().toString(36).slice(2, 10),
-      activeTab: "all",
-      viewerTitle: "",
-      viewerUrl: null,
-      viewerBlobUrl: null,
-      viewerDownloadUrl: null,
-      viewerPdfFile: null,
-      viewerPage: 1,
-      viewerSurahData: null,
-    };
+  <script>
+    const state = { surahs: [], activeSurah: 4, mode: "json", sessionId: "default", busy: false };
+    const surahCache = new Map();
 
-    function escapeHtml(s) {
-      return String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
-    }
+    const listEl = document.getElementById("surah-list");
+    const readerEl = document.getElementById("reader");
+    const statusEl = document.getElementById("status");
+    const chatLogEl = document.getElementById("chat-log");
 
-    function setFocusPdf(name) {
-      state.focusedPdf = name || null;
-      document.getElementById("ai-focus").textContent = "Focus: " + (state.focusedPdf || "All archive PDFs");
-    }
-
-    function appendMsg(role, text) {
-      const log = document.getElementById("chat-log");
-      const div = document.createElement("div");
-      div.className = "msg " + role;
-      div.textContent = text;
-      log.appendChild(div);
-      log.scrollTop = log.scrollHeight;
-    }
-
-    function lockWebAlwaysOn() {
-      const cb = document.getElementById("include-web");
-      if (cb) {
-        cb.checked = true;
-        cb.disabled = true;
-      }
-    }
-
-    async function closeViewer() {
-      document.getElementById("viewer-modal").classList.remove("open");
-      if (state.viewerBlobUrl) {
-        URL.revokeObjectURL(state.viewerBlobUrl);
-        state.viewerBlobUrl = null;
-      }
-      state.viewerPdfFile = null;
-      state.viewerSurahData = null;
-      document.getElementById("viewer-body").innerHTML = "";
-    }
-
-    async function saveProgress(filename, page = 1) {
-      await fetch("/progress", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ filename, page, lang: document.getElementById("lang-select").value }),
-      }).catch(() => {});
-      loadProgress();
-    }
-
-    function renderSurahOnlyView(data) {
-      const body = document.getElementById("viewer-body");
-      const pages = data.matched_pages || [];
-      const firstPage = pages[0]?.page || 1;
-      state.viewerPage = firstPage;
-      state.viewerPdfFile = data.source_pdf || null;
-
-      const excerptsHtml = pages.length
-        ? pages.map(p => `
-            <div class="page-excerpt">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                <strong>Matched PDF Page ${p.page}</strong>
-                <button type="button" data-jump-pdf="${escapeHtml(data.source_pdf || "")}" data-jump-page="${p.page}">Open Page ${p.page} in PDF</button>
-              </div>
-              <div>${escapeHtml(p.text)}</div>
-            </div>`).join("")
-        : `<div class="page-excerpt">
-            <strong>No text-layer match found for Surah ${data.surah} in ${escapeHtml(data.source_pdf || "your Quran PDF")}.</strong>
-            <div class="meta" style="margin-top:6px;">If the PDF is scanned, use <strong>Jump to PDF Page</strong> or ask Archive AI with the Surah focused.</div>
-          </div>`;
-
-      body.innerHTML = `
-        <div class="surah-banner">
-          <div>
-            <strong>Surah ${data.surah}: ${escapeHtml(data.transliteration || data.name)}</strong>
-            <div class="meta" style="margin:0;">${escapeHtml(data.translation || "")} · ${data.total_verses || data.verses} verses · ${escapeHtml(data.revelation || "")}</div>
-          </div>
-          <div class="actions" style="margin:0;">
-            <button class="primary" id="surah-ask-ai">Ask AI About This Surah</button>
-            ${data.source_pdf ? `<button id="surah-open-matched-pdf" type="button">Open Matched PDF (p.${firstPage})</button>` : ""}
-          </div>
-        </div>
-        <div class="arabic-box">${escapeHtml(data.arabic)}</div>
-        ${excerptsHtml}`;
-
-      document.getElementById("surah-ask-ai")?.addEventListener("click", () => {
-        if (data.source_pdf) setFocusPdf(data.source_pdf);
-        document.getElementById("ai-input").value = `Summarize and explain Surah ${data.surah} (${data.transliteration || data.name}) only.`;
-        closeViewer();
-        document.getElementById("ai-input").focus();
-      });
-
-      document.getElementById("surah-open-matched-pdf")?.addEventListener("click", () => {
-        openPdfInModal(data.source_pdf, firstPage);
-      });
-    }
-
-    async function openPdfInModal(filename, page = 1) {
-      if (!filename) return;
-      const targetPage = Math.max(1, Number(page) || 1);
-      const modal = document.getElementById("viewer-modal");
-      const body = document.getElementById("viewer-body");
-      state.viewerPdfFile = filename;
-      state.viewerPage = targetPage;
-      state.viewerTitle = `${filename} (p.${targetPage})`;
-      document.getElementById("viewer-title").textContent = state.viewerTitle;
-      state.viewerUrl = `/files/${encodeURIComponent(filename)}`;
-      state.viewerDownloadUrl = `/files/${encodeURIComponent(filename)}?download=1`;
-      body.innerHTML = `<div class="meta">Loading PDF at page ${targetPage}...</div>`;
-      modal.classList.add("open");
-      saveProgress(filename, targetPage);
-
-      try {
-        const res = await fetch(state.viewerUrl);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const blob = await res.blob();
-        if (state.viewerBlobUrl) URL.revokeObjectURL(state.viewerBlobUrl);
-        state.viewerBlobUrl = URL.createObjectURL(blob);
-        const viewerSrc = `${state.viewerBlobUrl}#page=${targetPage}`;
-        body.innerHTML = `
-          <div class="surah-banner">
-            <span class="meta" style="margin:0;">Viewing <strong>${escapeHtml(filename)}</strong> — requested page <strong>${targetPage}</strong> (some mobile browsers ignore #page= and open at page 1).</span>
-            <div class="actions" style="margin:0;">
-              <button type="button" id="pdf-prev-page">Prev Page</button>
-              <button type="button" id="pdf-next-page">Next Page</button>
-            </div>
-          </div>
-          <embed src="${viewerSrc}" type="application/pdf" style="height:calc(100% - 64px);" />`;
-
-        document.getElementById("pdf-prev-page")?.addEventListener("click", () => openPdfInModal(filename, Math.max(1, targetPage - 1)));
-        document.getElementById("pdf-next-page")?.addEventListener("click", () => openPdfInModal(filename, targetPage + 1));
-      } catch (err) {
-        body.innerHTML = `
-          <div class="card">
-            <p>Inline preview was blocked or failed (${escapeHtml(err.message)}).</p>
-            <button class="primary" id="fallback-open-btn" type="button">Open in New Tab</button>
-          </div>`;
-        document.getElementById("fallback-open-btn")?.addEventListener("click", () => {
-          window.open(`${state.viewerUrl}#page=${targetPage}`, "_blank", "noopener");
-        });
-      }
-    }
-
-    async function openSurahInPage(surahNum) {
-      const modal = document.getElementById("viewer-modal");
-      const body = document.getElementById("viewer-body");
-      modal.classList.add("open");
-      body.innerHTML = `<div class="meta">Loading Surah ${surahNum}...</div>`;
-
-      const res = await fetch(`/quran/chapters/${surahNum}`);
-      const data = await res.json();
-      state.viewerSurahData = data;
-      const titleName = data.transliteration || data.name;
-      state.viewerTitle = `${data.surah}. ${titleName} (${data.arabic})`;
-      document.getElementById("viewer-title").textContent = state.viewerTitle;
-      state.viewerUrl = data.file_url || null;
-      state.viewerDownloadUrl = data.file_url ? `${data.file_url}?download=1` : null;
-      renderSurahOnlyView(data);
-    }
-
-    async function copyCitation(fmt) {
-      if (!state.viewerTitle) return;
-      const params = new URLSearchParams({
-        title: state.viewerTitle,
-        source: state.viewerUrl || "Al Islam Archive",
-        page: String(state.viewerPage || 1),
-        fmt,
-      });
-      const res = await fetch(`/citations/export?${params.toString()}`);
-      const txt = await res.text();
-      await navigator.clipboard?.writeText(txt).catch(() => {});
-      appendMsg("assistant", `Copied ${fmt.toUpperCase()} citation:\n${txt}`);
-    }
-
-    async function saveBookmark(itemType, itemKey, title, url = null) {
-      const res = await fetch("/bookmarks", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ item_type: itemType, item_key: itemKey, title, url }),
-      });
-      if (res.ok) loadBookmarks();
-    }
-
-    async function loadBookmarks() {
-      const res = await fetch("/bookmarks");
-      const data = await res.json();
-      const box = document.getElementById("bookmarks-list");
-      const items = data.bookmarks || [];
-      if (!items.length) {
-        box.textContent = "No bookmarks saved yet.";
-        return;
-      }
-      box.innerHTML = items.map(b => `
-        <div class="tile" style="margin-bottom:8px;">
-          <strong>${escapeHtml(b.title)}</strong> <span class="meta">(${escapeHtml(b.item_type)})</span>
-        </div>`).join("");
-    }
-
-    async function loadProgress() {
-      const res = await fetch("/progress");
-      const data = await res.json();
-      const items = data.progress || [];
-      document.getElementById("progress-list").innerHTML = items.length
-        ? "Recent reading progress: " + items.slice(0, 5).map(p => `${escapeHtml(p.filename)} (p.${p.page})`).join(" · ")
-        : "No reading progress recorded yet.";
-    }
-
-    async function loadSessions() {
-      const res = await fetch("/ai/sessions?limit=20");
-      const data = await res.json();
-      const sel = document.getElementById("session-select");
-      const opts = [`<option value="${escapeHtml(state.sessionId)}">Current: ${escapeHtml(state.sessionId)}</option>`];
-      for (const s of data.sessions || []) {
-        if (s.session_id !== state.sessionId) {
-          opts.push(`<option value="${escapeHtml(s.session_id)}">${escapeHtml(s.session_id)} (${s.message_count})</option>`);
-        }
-      }
-      sel.innerHTML = opts.join("");
-    }
-
-    function matchesFacets(item) {
-      const author = document.getElementById("facet-author").value;
-      const year = document.getElementById("facet-year").value;
-      const col = document.getElementById("facet-collection").value;
-      const lang = document.getElementById("facet-lang").value;
-      const itemAuthor = String(item.author || item.speaker || "");
-      const itemYear = String(item.year || String(item.date || "").slice(0, 4));
-      const itemCol = String(item.collection || item.topic || "");
-      const itemLang = String(item.lang || "").toLowerCase();
-      if (author && itemAuthor !== author) return false;
-      if (year && itemYear !== year) return false;
-      if (col && itemCol !== col) return false;
-      if (lang && itemLang !== lang) return false;
-      return true;
-    }
-
-    function renderAll() {
-      lockWebAlwaysOn();
-      const q = document.getElementById("global-search").value.trim().toLowerCase();
-      const tab = state.activeTab;
-
-      const filteredChapters = state.chapters.filter(c =>
-        !q || `${c.surah} ${c.name} ${c.transliteration || ""} ${c.arabic} ${c.translation || ""} ${c.revelation || ""}`.toLowerCase().includes(q)
+    function renderList(filter = "") {
+      const q = filter.trim().toLowerCase();
+      const filtered = state.surahs.filter(s =>
+        String(s.number).includes(q) ||
+        (s.englishName || "").toLowerCase().includes(q) ||
+        (s.name || "").toLowerCase().includes(q)
       );
-      document.getElementById("quran-status").textContent = `Showing ${filteredChapters.length} of ${state.chapters.length} chapters`;
-      document.getElementById("quran-grid").innerHTML = filteredChapters.map(c => `
-        <div class="tile">
-          <h4>${c.surah}. ${escapeHtml(c.transliteration || c.name)}</h4>
-          <div class="meta">${escapeHtml(c.arabic)} · ${escapeHtml(c.translation || "")}</div>
-          <div class="meta">${c.total_verses || c.verses} verses · ${escapeHtml(c.revelation || "Quran")}</div>
-          <div class="actions">
-            <button class="primary" data-surah="${c.surah}">Surah Only</button>
-            <button data-bm-quran="${c.surah}" data-bm-title="Surah ${c.surah}: ${escapeHtml(c.transliteration || c.name)}">Bookmark</button>
-          </div>
+      listEl.innerHTML = filtered.map(s => `
+        <div class="surah-item ${s.number === state.activeSurah ? "active" : ""}" data-num="${s.number}">
+          <span><strong>${s.number}.</strong> ${s.englishName}</span>
+          <small style="color:var(--muted)">${s.numberOfAyahs || ""}</small>
         </div>
       `).join("");
-
-      const filteredPdfs = state.pdfs.filter(f => !q || f.toLowerCase().includes(q));
-      document.getElementById("pdf-grid").innerHTML = filteredPdfs.length ? filteredPdfs.map(f => `
-        <div class="tile">
-          <h4>${escapeHtml(f)}</h4>
-          <div class="meta">Local PDF</div>
-          <div class="actions">
-            <button class="primary" data-pdf="${escapeHtml(f)}">View PDF</button>
-            <button data-focus="${escapeHtml(f)}">Ask AI</button>
-            <button data-bm-pdf="${escapeHtml(f)}">Bookmark</button>
-          </div>
-        </div>
-      `).join("") : `<div class="meta">No PDFs match.</div>`;
-
-      const filteredArticles = state.articles.filter(a => matchesFacets(a) && (!q || JSON.stringify(a).toLowerCase().includes(q)));
-      document.getElementById("articles-grid").innerHTML = filteredArticles.length ? filteredArticles.map(a => `
-        <div class="tile">
-          <h4>${escapeHtml(a.title || "Article")}</h4>
-          <div class="meta">${escapeHtml(a.author || "")} ${a.date ? "· " + escapeHtml(a.date) : ""}</div>
-          <div class="actions">
-            ${a.url ? `<a href="${escapeHtml(a.url)}" target="_blank" rel="noopener"><button type="button">Open</button></a>` : ""}
-            <button data-bm-generic="article" data-bm-key="${escapeHtml(a.title || "article")}" data-bm-title="${escapeHtml(a.title || "Article")}" data-bm-url="${escapeHtml(a.url || "")}">Bookmark</button>
-          </div>
-        </div>
-      `).join("") : `<div class="meta">No articles match yet.</div>`;
-
-      const filteredVideos = state.videos.filter(v => matchesFacets(v) && (!q || JSON.stringify(v).toLowerCase().includes(q)));
-      document.getElementById("videos-grid").innerHTML = filteredVideos.length ? filteredVideos.map(v => `
-        <div class="tile">
-          <h4>${escapeHtml(v.title || "Video")}</h4>
-          <div class="meta">${escapeHtml(v.speaker || v.author || "MTA")} ${v.date ? "· " + escapeHtml(v.date) : ""}</div>
-          <div class="actions">
-            ${v.url ? `<a href="${escapeHtml(v.url)}" target="_blank" rel="noopener"><button type="button">Watch</button></a>` : ""}
-          </div>
-        </div>
-      `).join("") : `<div class="meta">No videos match yet.</div>`;
-
-      const sermonYear = document.getElementById("sermon-year").value;
-      const filteredSermons = state.sermons.filter(s => {
-        const yr = String(s.year || String(s.date || "").slice(0, 4) || "");
-        if (sermonYear && yr !== sermonYear) return false;
-        return matchesFacets(s) && (!q || JSON.stringify(s).toLowerCase().includes(q));
+      listEl.querySelectorAll(".surah-item").forEach(el => {
+        el.addEventListener("click", () => selectSurah(Number(el.dataset.num)));
       });
-      document.getElementById("sermons-grid").innerHTML = filteredSermons.length ? filteredSermons.map(s => `
-        <div class="tile">
-          <h4>${escapeHtml(s.title || "Friday Sermon")}</h4>
-          <div class="meta">${escapeHtml(s.date || s.year || "")}</div>
-          <div class="actions">
-            ${s.url ? `<a href="${escapeHtml(s.url)}" target="_blank" rel="noopener"><button type="button">Open</button></a>` : ""}
+    }
+
+    async function loadSurahJson(num) {
+      if (surahCache.has(num)) return surahCache.get(num);
+      const res = await fetch(`/pdfs/surahs/surah_${String(num).padStart(3, "0")}.json`, { credentials: "include" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      surahCache.set(num, data);
+      return data;
+    }
+
+    async function selectSurah(num) {
+      state.activeSurah = num;
+      renderList(document.getElementById("search").value);
+      statusEl.textContent = `Loading Surah ${num}...`;
+
+      if (state.mode === "pdf") {
+        readerEl.innerHTML = `
+          <p style="color:var(--muted)">PDF reference mode (explicitly requested).</p>
+          <iframe src="/pdfs/Holy-Quran-Arabic%20-%20Copy%20-%20Copy.pdf" style="width:100%;height:78vh;border:1px solid var(--border);border-radius:8px;"></iframe>
+        `;
+        statusEl.textContent = `PDF mode · Surah ${num}`;
+        return;
+      }
+
+      try {
+        const payload = await loadSurahJson(num);
+        const editions = Array.isArray(payload.data) ? payload.data : [];
+        const ar = editions[0] || {};
+        const en = editions[1] || {};
+        const arVerses = ar.ayahs || [];
+        const enVerses = en.ayahs || [];
+
+        readerEl.innerHTML = `
+          <h2>${num}. ${ar.englishName || "Surah " + num} <span style="color:var(--muted);font-size:16px;">${ar.name || ""}</span></h2>
+          ${arVerses.map((v, i) => `
+            <div class="arabic">${v.text} ﴿${v.numberInSurah}﴾</div>
+            <div class="translation">${enVerses[i]?.text || ""}</div>
+          `).join("")}
+        `;
+        statusEl.textContent = `Surah ${num} isolated (JSON)`;
+      } catch (err) {
+        // Never silently bounce back to the full Quran PDF
+        readerEl.innerHTML = `
+          <div class="error-box">
+            <strong>Surah ${num} JSON unavailable</strong>
+            <div style="margin-top:6px;">${err.message}. Verify <code>pdfs/surahs/surah_${String(num).padStart(3, "0")}.json</code> exists on the server.</div>
           </div>
-        </div>
-      `).join("") : `<div class="meta">No sermons match yet.</div>`;
-
-      const filteredQa = state.askIslam.filter(item => !q || JSON.stringify(item).toLowerCase().includes(q));
-      document.getElementById("ask-islam-list").innerHTML = filteredQa.length ? filteredQa.map(item => `
-        <div class="qa-item">
-          <strong>${escapeHtml(item.question || "Question")}</strong>
-          <div class="meta" style="margin-top:4px;">${escapeHtml(item.answer || "")}</div>
-        </div>
-      `).join("") : "No Ask Islam entries match yet.";
-
-      const filteredFeeds = state.feeds.filter(f => !q || JSON.stringify(f).toLowerCase().includes(q));
-      document.getElementById("feeds-list").innerHTML = filteredFeeds.length ? filteredFeeds.slice(0, 12).map(f => `
-        <div class="tile">
-          <h4>${escapeHtml(f.title || "Feed Item")}</h4>
-          <div class="meta">${escapeHtml(f.kind || "feed")} · ${escapeHtml(f.lang || "en")} ${f.date ? "· " + escapeHtml(f.date) : ""}</div>
-          ${f.url ? `<a href="${escapeHtml(f.url)}" target="_blank" rel="noopener"><button type="button">Open</button></a>` : ""}
-        </div>
-      `).join("") : `<div class="meta">No synced feed items yet.</div>`;
-
-      const show = id => (tab === "all" || tab === id ? "block" : "none");
-      document.getElementById("quran-card").style.display = show("quran");
-      document.getElementById("library-card").style.display = show("library");
-      document.getElementById("articles-card").style.display = show("articles");
-      document.getElementById("videos-card").style.display = show("videos");
-      document.getElementById("sermons-card").style.display = show("sermons");
-      document.getElementById("ask-islam-card").style.display = show("ask-islam");
-      document.getElementById("feeds-card").style.display = show("feeds");
-      document.getElementById("bookmarks-card").style.display = show("bookmarks");
+        `;
+        statusEl.textContent = `Error · Surah ${num}`;
+      }
     }
 
-    document.addEventListener("click", e => {
-      const btn = e.target.closest("button");
-      if (!btn) return;
-      if (btn.dataset.tab) {
-        state.activeTab = btn.dataset.tab;
-        document.querySelectorAll("nav.menu-bar button").forEach(b => b.classList.toggle("active-nav", b.dataset.tab === state.activeTab));
-        renderAll();
-      } else if (btn.dataset.surah) {
-        openSurahInPage(Number(btn.dataset.surah));
-      } else if (btn.dataset.jumpPdf) {
-        openPdfInModal(btn.dataset.jumpPdf, Number(btn.dataset.jumpPage || 1));
-      } else if (btn.dataset.pdf) {
-        openPdfInModal(btn.dataset.pdf, 1);
-      } else if (btn.dataset.focus) {
-        setFocusPdf(btn.dataset.focus);
-        appendMsg("assistant", `Focused on ${btn.dataset.focus}. Ask your question below.`);
-      } else if (btn.dataset.bmPdf) {
-        saveBookmark("pdf", btn.dataset.bmPdf, btn.dataset.bmPdf);
-      } else if (btn.dataset.bmQuran) {
-        saveBookmark("quran", `surah-${btn.dataset.bmQuran}`, btn.dataset.bmTitle);
-      } else if (btn.dataset.bmGeneric) {
-        saveBookmark(btn.dataset.bmGeneric, btn.dataset.bmKey, btn.dataset.bmTitle, btn.dataset.bmUrl || null);
-      }
-    });
-
-    document.getElementById("viewer-surah-mode").addEventListener("click", () => {
-      if (state.viewerSurahData) renderSurahOnlyView(state.viewerSurahData);
-    });
-    document.getElementById("viewer-pdf-mode").addEventListener("click", () => {
-      const pdfName = state.viewerPdfFile || state.viewerSurahData?.source_pdf;
-      if (pdfName) openPdfInModal(pdfName, state.viewerPage || 1);
-    });
-    document.getElementById("viewer-close").addEventListener("click", closeViewer);
-    document.getElementById("viewer-copy-cite").addEventListener("click", () => copyCitation("text"));
-    document.getElementById("viewer-copy-bib").addEventListener("click", () => copyCitation("bibtex"));
-    document.getElementById("viewer-open-tab").addEventListener("click", () => {
-      if (!state.viewerUrl) return;
-      const suffix = state.viewerPdfFile ? `#page=${state.viewerPage || 1}` : "";
-      window.open(`${state.viewerUrl}${suffix}`, "_blank", "noopener");
-    });
-    document.getElementById("viewer-download").addEventListener("click", () => {
-      if (state.viewerDownloadUrl) window.open(state.viewerDownloadUrl, "_blank", "noopener");
-    });
-
-    for (const id of ["global-search", "facet-author", "facet-year", "facet-collection", "facet-lang", "sermon-year"]) {
-      document.getElementById(id).addEventListener("input", renderAll);
-      document.getElementById(id).addEventListener("change", renderAll);
+    function appendMessage(role, text) {
+      const div = document.createElement("div");
+      div.className = `msg ${role}`;
+      div.textContent = text;
+      chatLogEl.appendChild(div);
+      chatLogEl.scrollTop = chatLogEl.scrollHeight;
+      return div;
     }
 
-    document.getElementById("facet-reset").addEventListener("click", () => {
-      for (const id of ["facet-author", "facet-year", "facet-collection", "facet-lang", "sermon-year"]) {
-        document.getElementById(id).value = "";
+    async function loadHistory() {
+      const res = await fetch(`/api/history?session_id=${encodeURIComponent(state.sessionId)}`, { credentials: "include" });
+      if (!res.ok) return;
+      const data = await res.json();
+      chatLogEl.innerHTML = "";
+      for (const m of data.messages || []) {
+        appendMessage(m.role, m.content);
       }
-      document.getElementById("global-search").value = "";
-      renderAll();
+    }
+
+    document.getElementById("mode-json").addEventListener("click", () => {
+      state.mode = "json";
+      document.getElementById("mode-json").classList.add("primary");
+      document.getElementById("mode-pdf").classList.remove("primary");
+      selectSurah(state.activeSurah);
     });
 
-    document.getElementById("new-chat-btn").addEventListener("click", () => {
-      state.sessionId = "hud-" + Math.random().toString(36).slice(2, 10);
-      document.getElementById("chat-log").innerHTML = "";
-      loadSessions();
+    document.getElementById("mode-pdf").addEventListener("click", () => {
+      state.mode = "pdf";
+      document.getElementById("mode-pdf").classList.add("primary");
+      document.getElementById("mode-json").classList.remove("primary");
+      selectSurah(state.activeSurah);
     });
 
-    document.getElementById("session-select").addEventListener("change", async e => {
-      const sid = e.target.value;
-      if (!sid) return;
-      state.sessionId = sid;
-      const res = await fetch(`/ai/history?session_id=${encodeURIComponent(sid)}`);
-      const data = await res.json();
-      const log = document.getElementById("chat-log");
-      log.innerHTML = "";
-      for (const m of data.messages || []) appendMsg(m.role, m.content);
+    document.getElementById("search").addEventListener("input", (e) => renderList(e.target.value));
+
+    document.getElementById("clear-history").addEventListener("click", async () => {
+      await fetch(`/api/history?session_id=${encodeURIComponent(state.sessionId)}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      chatLogEl.innerHTML = "";
     });
 
-    document.getElementById("sync-now-btn").addEventListener("click", async () => {
-      document.getElementById("sync-status").textContent = "Syncing...";
-      const res = await fetch("/sync/watch", { method: "POST" });
-      const data = await res.json();
-      document.getElementById("sync-status").textContent = data.last_error ? `Error: ${data.last_error}` : `Synced (+${data.last_new_items || 0})`;
-      const fRes = await fetch("/feeds");
-      state.feeds = (await fRes.json()).items || [];
-      renderAll();
-    });
-
-    document.getElementById("ai-form").addEventListener("submit", async e => {
+    document.getElementById("chat-form").addEventListener("submit", async (e) => {
       e.preventDefault();
-      lockWebAlwaysOn();
-      const input = document.getElementById("ai-input");
-      const question = input.value.trim();
-      if (!question) return;
+      if (state.busy) return;
+      const input = document.getElementById("chat-input");
+      const message = input.value.trim();
+      if (!message) return;
       input.value = "";
-      appendMsg("user", question);
+      state.busy = true;
 
-      const res = await fetch("/ai/ask", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          question,
-          session_id: state.sessionId,
-          filename: state.focusedPdf,
-          compare_all: document.getElementById("compare-all").checked,
-          include_web: ALWAYS_INCLUDE_WEB,
-          active_section: state.activeTab,
-          lang: document.getElementById("lang-select").value,
-        }),
-      });
-      const data = await res.json();
-      appendMsg("assistant", data.answer || data.detail || "No answer returned.");
-      loadSessions();
+      appendMessage("user", message);
+      const assistantDiv = appendMessage("assistant", "");
+
+      try {
+        const res = await fetch("/api/chat/stream", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({
+            message,
+            session_id: state.sessionId,
+            surah_num: state.activeSurah,
+          }),
+        });
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n\n");
+          buffer = lines.pop() || "";
+          for (const block of lines) {
+            const line = block.split("\n").find(l => l.startsWith("data: "));
+            if (!line) continue;
+            const payload = line.slice(6).trim();
+            if (payload === "[DONE]") break;
+            try {
+              const parsed = JSON.parse(payload);
+              if (parsed.delta) {
+                assistantDiv.textContent += parsed.delta;
+                chatLogEl.scrollTop = chatLogEl.scrollHeight;
+              } else if (parsed.error) {
+                assistantDiv.textContent = parsed.error;
+              }
+            } catch {}
+          }
+        }
+      } catch (err) {
+        assistantDiv.textContent = `Connection error: ${err.message}`;
+      } finally {
+        state.busy = false;
+      }
     });
 
     (async function init() {
-      lockWebAlwaysOn();
-      const [qRes, pRes, cRes, aRes, vRes, fRes, facetsRes, syncRes] = await Promise.all([
-        fetch("/quran/chapters").then(r => r.json()).catch(() => ({})),
-        fetch("/pdfs").then(r => r.json()).catch(() => ({})),
-        fetch("/catalog").then(r => r.json()).catch(() => ({})),
-        fetch("/articles.json").then(r => r.json()).catch(() => ({})),
-        fetch("/videos.json").then(r => r.json()).catch(() => ({})),
-        fetch("/feeds").then(r => r.json()).catch(() => ({})),
-        fetch("/catalog/facets").then(r => r.json()).catch(() => ({})),
-        fetch("/sync/status").then(r => r.json()).catch(() => ({})),
-      ]);
-
-      state.chapters = qRes.chapters || [];
-      state.availableLanguages = qRes.available_languages || [];
-      state.pdfs = pRes.files || [];
-      state.articles = aRes.articles || [];
-      state.videos = vRes.videos || [];
-      state.sermons = cRes.sermons || [];
-      state.askIslam = cRes.ask_islam || [];
-      state.feeds = fRes.items || [];
-
-      if (state.availableLanguages.length) {
-        const langSel = document.getElementById("lang-select");
-        const current = langSel.value || qRes.language || "en";
-        langSel.innerHTML = state.availableLanguages.map(l =>
-          `<option value="${escapeHtml(l.code)}">${escapeHtml(l.nativeName || l.name)} (${escapeHtml(l.code)})</option>`
-        ).join("");
-        langSel.value = current;
+      try {
+        const res = await fetch("/api/surahs", { credentials: "include" });
+        const data = await res.json();
+        state.surahs = data.surahs || Array.from({ length: 114 }, (_, i) => ({ number: i + 1, englishName: `Surah ${i + 1}` }));
+      } catch {
+        state.surahs = Array.from({ length: 114 }, (_, i) => ({ number: i + 1, englishName: `Surah ${i + 1}` }));
       }
-
-      const fillSelect = (id, vals) => {
-        const el = document.getElementById(id);
-        const first = el.options[0].outerHTML;
-        el.innerHTML = first + (vals || []).map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join("");
-      };
-      fillSelect("facet-author", facetsRes.authors);
-      fillSelect("facet-year", facetsRes.years);
-      fillSelect("facet-collection", facetsRes.collections);
-      fillSelect("facet-lang", facetsRes.languages);
-
-      const sermonYears = [...new Set(state.sermons.map(s => String(s.year || String(s.date || "").slice(0, 4) || "")).filter(Boolean))].sort().reverse();
-      fillSelect("sermon-year", sermonYears);
-
-      document.getElementById("sync-status").textContent = syncRes.last_error
-        ? `Sync warning: ${syncRes.last_error}`
-        : `Cached feeds: ${syncRes.cached_items || 0}`;
-
-      renderAll();
-      loadBookmarks();
-      loadProgress();
-      loadSessions();
+      renderList();
+      await selectSurah(state.activeSurah);
+      await loadHistory();
     })();
   </script>
 </body>
