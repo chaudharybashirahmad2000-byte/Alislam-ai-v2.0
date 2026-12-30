@@ -367,9 +367,7 @@
       <button class="nav-btn" data-tab="videos" type="button">Videos</button>
       <button class="nav-btn" data-tab="sermons" type="button">Friday Sermons</button>
       <button class="nav-btn" data-tab="library" type="button">Library</button>
-      <button id="google-search-btn" class="nav-btn" type="button">Google Search</button>
-      <button id="audit-btn" class="nav-btn white" type="button">Audit SHA-256</button>
-    </nav>
+</nav>
 
     <div class="search-wrap">
       <input id="global-search" class="search-input" placeholder="Search Al Islam PDFs, Quran, articles, videos & sermons..." />
@@ -978,27 +976,7 @@
         setTab("library");
       }
     });
-
-    document.getElementById("google-search-btn").addEventListener("click", () => {
-      const q = document.getElementById("global-search").value.trim() || "Al Islam Quran";
-      window.open(`https://www.google.com/search?q=${encodeURIComponent(q)}`, "_blank", "noopener");
-    });
-
-    document.getElementById("audit-btn").addEventListener("click", async () => {
-      setTab("home");
-      const box = document.getElementById("audit-output");
-      box.classList.remove("hidden");
-      box.textContent = "Auditing SHA-256...";
-      try {
-        const res = await fetch("/api/audit", { credentials: "include" });
-        const data = await res.json();
-        box.innerHTML = `<strong>SHA-256 Audit</strong><pre style="white-space:pre-wrap;margin-top:8px;">${escapeHtml(JSON.stringify(data, null, 2))}</pre>`;
-      } catch (err) {
-        box.textContent = `Audit error: ${err.message}`;
-      }
-    });
-
-    document.getElementById("fab-ai").addEventListener("click", async () => {
+document.getElementById("fab-ai").addEventListener("click", async () => {
       aiDrawer.classList.add("open");
       await loadHistory();
     });
