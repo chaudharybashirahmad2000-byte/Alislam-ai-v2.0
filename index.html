@@ -246,6 +246,15 @@
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
     }
     .sermon-player-shell iframe { width: 100%; height: 100%; border: 0; display: block; }
+    .sermon-status-note {
+      margin: 8px 4px 0;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
     .sermon-media-bar {
       display: flex;
       justify-content: space-between;
@@ -394,7 +403,7 @@
       <button class="nav-btn" data-tab="videos" type="button">Videos</button>
       <button class="nav-btn" data-tab="sermons" type="button">Friday Sermons</button>
       <button class="nav-btn" data-tab="library" type="button">Library</button>
-</nav>
+    </nav>
 
     <div class="search-wrap">
       <input id="global-search" class="search-input" placeholder="Search Al Islam PDFs, Quran, articles, videos & sermons..." />
@@ -540,6 +549,7 @@
       activeSermonDate: null,
       searchQuery: "",
       busy: false,
+      sessionId: "default",
     };
     const surahCache = new Map();
     const sermonCache = new Map();
@@ -551,7 +561,7 @@
     const aiLog = document.getElementById("ai-log");
 
     function escapeHtml(str) {
-      return String(str)
+      return String(str ?? "")
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
@@ -625,6 +635,12 @@
         openSurah(state.activeSurah);
       } else if (tabName === "sermons") {
         loadSermons(state.selectedSermonYear);
+      } else if (tabName === "library") {
+        renderLibraryList();
+      } else if (tabName === "articles") {
+        renderArticlesList();
+      } else if (tabName === "videos") {
+        renderVideoList();
       }
     }
 
@@ -716,6 +732,44 @@
       }
     }
 
+    function renderLibraryList() {
+      const q = state.searchQuery.trim().toLowerCase();
+      const files = (state.catalog.length ? state.catalog : FALLBACK_PDFS).filter(f => {
+        const name = f.name || f;
+        return !q || String(name).toLowerCase().includes(q);
+      });
+      const box = document.getElementById("library-list");
+      box.innerHTML = files.map(f => {
+        const name = f.name || f;
+        const encoded = encodeURIComponent(name).replace(/%2F/g, "/");
+        return `
+          <a href="/pdfs/${encoded}" target="_blank" rel="noopener">
+            <span>${escapeHtml(name)}</span>
+            <span class="pdf-tag">PDF</span>
+          </a>
+        `;
+      }).join("");
+    }
+
+    function renderArticlesList() {
+      const q = state.searchQuery.trim().toLowerCase();
+      const files = (state.catalog.length ? state.catalog : FALLBACK_PDFS).filter(f => {
+        const name = String(f.name || f);
+        return !name.toLowerCase().includes("holy-quran") && (!q || name.toLowerCase().includes(q));
+      });
+      const box = document.getElementById("articles-list");
+      box.innerHTML = files.map(f => {
+        const name = f.name || f;
+        const encoded = encodeURIComponent(name).replace(/%2F/g, "/");
+        return `
+          <a href="/pdfs/${encoded}" target="_blank" rel="noopener">
+            <span>${escapeHtml(name)}</span>
+            <span class="pdf-tag">PDF</span>
+          </a>
+        `;
+      }).join("");
+    }
+
     function renderVideoList() {
       const q = state.searchQuery.trim().toLowerCase();
       const items = (state.videos || []).filter(v => {
@@ -764,7 +818,9 @@
 
     function extractYouTubeId(url) {
       if (!url) return "";
-      const m = String(url).match(/(?:v=|\/embed\/|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+      const s = String(url).trim();
+      if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+      const m = s.match(/(?:v=|\/embed\/|youtu\.be\/|\/shorts\/)([A-Za-z0-9_-]{11})/);
       return m ? m[1] : "";
     }
 
@@ -806,7 +862,7 @@
 
       listEl.querySelectorAll(".sermon-item").forEach(el => {
         el.addEventListener("click", (e) => {
-          if (e.target.closest(".sermon-watch-btn")) return;
+          if (e.target.closest(".sermon-watch-btn, .sermon-ask-ai-btn, .sermon-read-btn")) return;
           openSermon(el.dataset.date, false);
         });
       });
@@ -815,6 +871,7 @@
           e.stopPropagation();
           openSermon(btn.dataset.date, false);
         });
+      });
       listEl.querySelectorAll(".sermon-ask-ai-btn").forEach(btn => {
         btn.addEventListener("click", async (e) => {
           e.stopPropagation();
@@ -830,12 +887,38 @@
           }
         });
       });
-      });
       listEl.querySelectorAll(".sermon-watch-btn").forEach(link => {
-        link.addEventListener("click", () => {
+        link.addEventListener("click", (e) => {
+          e.preventDefault();
           openSermon(link.dataset.date, true);
         });
       });
+    }
+
+    async function loadSermons(year = null) {
+      state.selectedSermonYear = year;
+      const listEl = document.getElementById("sermons-list");
+      const countEl = document.getElementById("sermons-count");
+      countEl.textContent = "Loading...";
+      try {
+        const url = year ? `/api/friday-sermons?year=${encodeURIComponent(year)}` : "/api/friday-sermons";
+        const res = await fetch(url, { credentials: "include" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        state.sermons = Array.isArray(data.sermons) ? data.sermons : [];
+        if (Array.isArray(data.years) && data.years.length) {
+          state.sermonYears = data.years;
+        }
+        const summaryEl = document.getElementById("home-sermon-summary");
+        if (summaryEl) {
+          summaryEl.textContent = `${data.count ?? state.sermons.length} Khutbah JSONs (isolated from videos)`;
+        }
+        renderSermonYears();
+        renderSermonsList();
+      } catch (err) {
+        countEl.textContent = "Error";
+        listEl.innerHTML = `<p style="color:#7f1d1d;">Could not load Friday Sermons: ${escapeHtml(err.message)}</p>`;
+      }
     }
 
     async function openSermon(dateStr, showPlayer = true) {
@@ -848,12 +931,12 @@
       reader.scrollIntoView({ behavior: "smooth", block: "start" });
 
       try {
-        let data = (typeof sermonCache !== "undefined" && sermonCache.get) ? sermonCache.get(dateStr) : null;
+        let data = sermonCache.get(dateStr);
         if (!data) {
           const res = await fetch(`/api/friday-sermons/sermon/${encodeURIComponent(dateStr)}`, { credentials: "include" });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           data = await res.json();
-          if (typeof sermonCache !== "undefined" && sermonCache.set) sermonCache.set(dateStr, data);
+          sermonCache.set(dateStr, data);
         }
 
         const title = data.title || data.date;
@@ -861,42 +944,53 @@
         let candidates = [];
         let candIndex = 0;
         let offset = 0;
+        let sourceLabel = "mapped";
+        const alislamUrl = `https://www.alislam.org/friday-sermon/${encodeURIComponent(dateStr)}.html`;
         const searchQuery = encodeURIComponent(`${title} Friday Sermon ${dateStr} MTA International full`);
-        let watchUrl = `https://www.youtube.com/results?search_query=${searchQuery}&sp=EgIQAQ%253D%253D`;
-        let embedUrl = "";
-        let ytId = "";
+        let watchUrl = data.youtube_url || data.video_url || `https://www.youtube.com/results?search_query=${searchQuery}&sp=EgIQAQ%253D%253D`;
+        let ytId = extractYouTubeId(data.youtube_id || data.youtube_url || data.video_url || "");
+        let embedUrl = ytId
+          ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?rel=0&autoplay=1&mute=1`
+          : `https://www.youtube-nocookie.com/embed?listType=search&list=${searchQuery}&rel=0&autoplay=1&mute=1`;
 
         async function resolveFullSermon() {
           const ctrl = new AbortController();
-          const t = setTimeout(() => ctrl.abort(), 6500);
+          const t = setTimeout(() => ctrl.abort(), 7500);
           try {
             const skipParam = Array.from(skippedIds).join(",");
             const url = `/api/friday-sermons/full-youtube/${encodeURIComponent(dateStr)}?title=${encodeURIComponent(title)}&skip=${encodeURIComponent(skipParam)}&offset=${offset}`;
             const rRes = await fetch(url, { credentials: "include", signal: ctrl.signal });
-            if (rRes.ok) {
-              const rData = await rRes.json();
-              if (Array.isArray(rData.candidates) && rData.candidates.length) {
-                candidates = rData.candidates.filter(id => id && !skippedIds.has(id));
-                candIndex = 0;
-              }
-              ytId = (rData && rData.youtube_id) || (candidates[0] || "");
-              if (rData && rData.watch_url) watchUrl = rData.watch_url;
-              embedUrl = ytId
-                ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?rel=0&autoplay=1&mute=1`
-                : ((rData && rData.embed_url) || "");
+            if (!rRes.ok) return;
+            const rData = await rRes.json();
+            if (Array.isArray(rData.candidates) && rData.candidates.length) {
+              candidates = rData.candidates.filter(id => id && !skippedIds.has(id));
+              candIndex = 0;
             }
-          } catch {} finally {
+            ytId = extractYouTubeId(rData.youtube_id) || candidates[0] || "";
+            sourceLabel = ytId ? "verified match" : "search fallback";
+            if (rData.watch_url) watchUrl = rData.watch_url;
+            else if (ytId) watchUrl = `https://www.youtube.com/watch?v=${ytId}`;
+            embedUrl = ytId
+              ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?rel=0&autoplay=1&mute=1`
+              : (rData.embed_url || `https://www.youtube-nocookie.com/embed?listType=search&list=${searchQuery}&rel=0&autoplay=1&mute=1`);
+          } catch {
+            sourceLabel = "fallback";
+          } finally {
             clearTimeout(t);
           }
         }
 
-        await resolveFullSermon();
+        if (!ytId) {
+          await resolveFullSermon();
+        } else {
+          sourceLabel = "cached ID";
+          watchUrl = `https://www.youtube.com/watch?v=${ytId}`;
+        }
 
         const fullText = data.text || "";
         const summaryText = fullText.slice(0, 1400) + (fullText.length > 1400 ? "..." : "");
-        const makeEmbed = (src) => src
-          ? `<iframe id="sermon-yt-frame" src="${escapeHtml(src)}" title="${escapeHtml(title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`
-          : `<div style="height:100%;display:flex;align-items:center;justify-content:center;padding:18px;color:#eef5ef;font-size:14px;text-align:center;">No embeddable video returned by server for ${escapeHtml(dateStr)}. Click Next Match or use YouTube Link.</div>`;
+        const makeEmbed = (src) =>
+          `<iframe id="sermon-yt-frame" src="${escapeHtml(src || alislamUrl)}" title="${escapeHtml(title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
 
         reader.innerHTML = `
           <div class="sermon-stage">
@@ -906,6 +1000,10 @@
               <div class="sermon-sub">Friday Sermon delivered by Hazrat Khalifatul Masih V<sup>(aba)</sup></div>
             </div>
             <div id="sermon-yt-wrap" class="sermon-player-shell ${showPlayer ? "" : "hidden"}">${makeEmbed(embedUrl)}</div>
+            <div class="sermon-status-note">
+              <span id="sermon-source-label">Source: ${escapeHtml(sourceLabel)}</span>
+              <a href="${escapeHtml(alislamUrl)}" target="_blank" rel="noopener" style="color:var(--green-dark);font-weight:600;">Official Al Islam Page</a>
+            </div>
             <div class="sermon-media-bar">
               <div class="sermon-actions">
                 <button id="toggle-yt-player" class="action-btn primary" type="button">${showPlayer ? "Hide Video" : "Video"}</button>
@@ -930,13 +1028,16 @@
           if (wrap) wrap.innerHTML = makeEmbed(embedUrl);
           const link = document.getElementById("sermon-yt-link");
           if (link) link.setAttribute("href", watchUrl);
+          const label = document.getElementById("sermon-source-label");
+          if (label) label.textContent = `Source: ${sourceLabel}`;
         };
 
-        const cycleMatch = async () => {
+        document.getElementById("next-yt-match")?.addEventListener("click", async () => {
           if (ytId) skippedIds.add(ytId);
           candIndex += 1;
           if (candIndex < candidates.length) {
             ytId = candidates[candIndex];
+            sourceLabel = `candidate ${candIndex + 1}/${candidates.length}`;
             watchUrl = `https://www.youtube.com/watch?v=${ytId}`;
             embedUrl = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?rel=0&autoplay=1&mute=1`;
             syncPlayer();
@@ -948,9 +1049,7 @@
           await resolveFullSermon();
           syncPlayer();
           if (btn) btn.textContent = "Next Match";
-        };
-
-        document.getElementById("next-yt-match")?.addEventListener("click", cycleMatch);
+        });
 
         document.getElementById("toggle-yt-player")?.addEventListener("click", () => {
           const wrap = document.getElementById("sermon-yt-wrap");
@@ -959,24 +1058,29 @@
           const hidden = wrap.classList.toggle("hidden");
           btn.textContent = hidden ? "Video" : "Hide Video";
         });
+
         document.getElementById("tab-sermon-summary")?.addEventListener("click", () => {
-          const el = document.getElementById("sermon-body-text");
-          if (el) el.textContent = summaryText;
-          document.getElementById("tab-sermon-summary")?.classList.add("active");
-          document.getElementById("tab-sermon-full")?.classList.remove("active");
+          document.getElementById("sermon-body-text").textContent = summaryText;
+          document.getElementById("tab-sermon-summary").classList.add("active");
+          document.getElementById("tab-sermon-full").classList.remove("active");
         });
+
         document.getElementById("tab-sermon-full")?.addEventListener("click", () => {
-          const el = document.getElementById("sermon-body-text");
-          if (el) el.textContent = fullText;
-          document.getElementById("tab-sermon-full")?.classList.add("active");
-          document.getElementById("tab-sermon-summary")?.classList.remove("active");
+          document.getElementById("sermon-body-text").textContent = fullText;
+          document.getElementById("tab-sermon-full").classList.add("active");
+          document.getElementById("tab-sermon-summary").classList.remove("active");
         });
+
         document.getElementById("sermon-reader-ask-ai")?.addEventListener("click", async () => {
-          if (typeof aiDrawer !== "undefined" && aiDrawer) aiDrawer.classList.add("open");
-          if (typeof loadHistory === "function") await loadHistory();
+          aiDrawer.classList.add("open");
+          await loadHistory();
           const input = document.getElementById("ai-input");
-          if (input) { input.value = `Summarize and explain Friday Sermon (${data.date} - ${title}).`; input.focus(); }
+          if (input) {
+            input.value = `Summarize and explain Friday Sermon (${data.date} - ${title}).`;
+            input.focus();
+          }
         });
+
         document.getElementById("sermon-share-btn")?.addEventListener("click", async () => {
           try { await navigator.clipboard.writeText(watchUrl); } catch {}
         });
@@ -985,198 +1089,174 @@
       }
     }
 
-    async function loadSermons(year = null) {
-      state.selectedSermonYear = year;
-      const params = new URLSearchParams();
-      if (year !== null) params.set("year", String(year));
-      if (state.searchQuery.trim()) params.set("q", state.searchQuery.trim());
-      const qs = params.toString() ? `?${params.toString()}` : "";
-
-      try {
-        const res = await fetch(`/api/friday-sermons${qs}`, { credentials: "include" });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        state.sermons = data.sermons || [];
-        if (Array.isArray(data.years) && data.years.length) {
-          state.sermonYears = data.years;
-        }
-        document.getElementById("home-sermon-summary").textContent =
-          `${state.sermons.length} sermons loaded • isolated from videos`;
-      } catch {
-        state.sermons = [];
-      }
-      renderSermonYears();
-      renderSermonsList();
-    }
-
-    function renderCatalogLists() {
-      const q = state.searchQuery.trim().toLowerCase();
-      const source = (state.catalog && state.catalog.length) ? state.catalog : FALLBACK_PDFS;
-      const pdfs = source.filter(x => {
-        const name = (x.name || "").toLowerCase();
-        if (name.includes("friday_sermons/")) return false;
-        return name.endsWith(".pdf") && (!q || name.includes(q));
-      });
-      const makeLinks = (arr) => arr.length
-        ? arr.map(f => {
-            const href = `/pdfs/${f.name.split("/").map(encodeURIComponent).join("/")}`;
-            const tag = f.exists === false ? "Catalog entry" : "PDF";
-            return `<a href="${href}" target="_blank" rel="noopener"><span>${escapeHtml(f.name)}</span><span class="pdf-tag">${tag}</span></a>`;
-          }).join("")
-        : `<p style="color:var(--muted);">No matching PDFs found.</p>`;
-
-      document.getElementById("library-list").innerHTML = makeLinks(pdfs);
-      document.getElementById("articles-list").innerHTML = makeLinks(pdfs.filter(f => !/quran/i.test(f.name)));
-      renderVideoList();
-      renderSermonsList();
-    }
-
     function appendBubble(role, text) {
       const div = document.createElement("div");
       div.className = `bubble ${role}`;
-      div.dataset.raw = text || "";
-      if (role === "assistant") div.innerHTML = renderAssistantMarkdown(text || "");
-      else div.textContent = text || "";
+      if (role === "assistant") {
+        div.innerHTML = renderAssistantMarkdown(text);
+      } else {
+        div.textContent = text;
+      }
       aiLog.appendChild(div);
       aiLog.scrollTop = aiLog.scrollHeight;
       return div;
     }
 
     async function loadHistory() {
-      const res = await fetch("/api/history?session_id=default", { credentials: "include" });
-      if (!res.ok) return;
-      const data = await res.json();
-      aiLog.innerHTML = "";
-      (data.messages || []).forEach(m => appendBubble(m.role, m.content));
+      try {
+        const res = await fetch(`/api/history?session_id=${encodeURIComponent(state.sessionId)}`, { credentials: "include" });
+        if (!res.ok) return;
+        const data = await res.json();
+        aiLog.innerHTML = "";
+        (data.messages || []).forEach(m => appendBubble(m.role, m.content));
+      } catch {}
     }
 
-    document.getElementById("menu-toggle").addEventListener("click", () => {
-      document.getElementById("nav-group").classList.toggle("collapsed");
-    });
-    document.querySelectorAll(".nav-btn[data-tab]").forEach(btn => btn.addEventListener("click", () => setTab(btn.dataset.tab)));
-    document.querySelectorAll(".section-card[data-open-tab]").forEach(card => card.addEventListener("click", () => setTab(card.dataset.openTab)));
-
-    document.getElementById("btn-surah-json").addEventListener("click", () => {
-      state.surahMode = "json"; syncSurahModeButtons(); openSurah(state.activeSurah);
-    });
-    document.getElementById("btn-jump-pdf").addEventListener("click", () => {
-      state.surahMode = "pdf"; syncSurahModeButtons(); openSurah(state.activeSurah);
-    });
-
-    document.getElementById("surah-filter").addEventListener("input", e => renderSurahButtons(e.target.value));
-    document.getElementById("global-search").addEventListener("input", e => {
-      state.searchQuery = e.target.value;
-      renderCatalogLists();
-    });
-    document.getElementById("search-btn").addEventListener("click", () => {
-      state.searchQuery = document.getElementById("global-search").value;
-      renderCatalogLists();
-      if (state.tab === "sermons") {
-        loadSermons(state.selectedSermonYear);
-      } else {
-        setTab("library");
+    async function initApp() {
+      try {
+        const sRes = await fetch("/api/surahs", { credentials: "include" });
+        if (sRes.ok) {
+          const sData = await sRes.json();
+          state.surahs = Array.isArray(sData.surahs) ? sData.surahs : [];
+        }
+      } catch {}
+      if (!state.surahs.length) {
+        state.surahs = Array.from({ length: 114 }, (_, i) => ({ number: i + 1, englishName: `Surah ${i + 1}` }));
       }
+      renderSurahButtons();
+
+      try {
+        const cRes = await fetch("/api/catalog", { credentials: "include" });
+        if (cRes.ok) {
+          const cData = await cRes.json();
+          state.catalog = Array.isArray(cData.files) ? cData.files : [];
+        }
+      } catch {}
+
+      try {
+        const vRes = await fetch("/videos.json", { credentials: "include" });
+        if (vRes.ok) {
+          const vData = await vRes.json();
+          state.videos = Array.isArray(vData) ? vData : (vData.videos || []);
+        }
+      } catch {}
+
+      try {
+        const fsRes = await fetch("/api/friday-sermons", { credentials: "include" });
+        if (fsRes.ok) {
+          const fsData = await fsRes.json();
+          state.sermons = Array.isArray(fsData.sermons) ? fsData.sermons : [];
+          state.sermonYears = Array.isArray(fsData.years) ? fsData.years : [];
+          const summaryEl = document.getElementById("home-sermon-summary");
+          if (summaryEl) {
+            summaryEl.textContent = `${fsData.count ?? state.sermons.length} Khutbah JSONs (isolated from videos)`;
+          }
+        }
+      } catch {}
+
+      statusPill.textContent = "Ready";
+    }
+
+    document.querySelectorAll(".nav-btn[data-tab]").forEach(btn => {
+      btn.addEventListener("click", () => setTab(btn.dataset.tab));
     });
-document.getElementById("fab-ai").addEventListener("click", async () => {
+    document.querySelectorAll("[data-open-tab]").forEach(card => {
+      card.addEventListener("click", () => setTab(card.dataset.openTab));
+    });
+    document.getElementById("menu-toggle")?.addEventListener("click", () => {
+      document.getElementById("nav-group")?.classList.toggle("collapsed");
+    });
+    document.getElementById("btn-surah-json")?.addEventListener("click", () => {
+      state.surahMode = "json";
+      syncSurahModeButtons();
+      openSurah(state.activeSurah);
+    });
+    document.getElementById("btn-jump-pdf")?.addEventListener("click", () => {
+      state.surahMode = "pdf";
+      syncSurahModeButtons();
+      openSurah(state.activeSurah);
+    });
+    document.getElementById("surah-filter")?.addEventListener("input", (e) => {
+      renderSurahButtons(e.target.value);
+    });
+    document.getElementById("search-btn")?.addEventListener("click", () => {
+      state.searchQuery = document.getElementById("global-search").value || "";
+      renderLibraryList();
+      renderArticlesList();
+      renderVideoList();
+      renderSermonsList();
+    });
+    document.getElementById("global-search")?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") document.getElementById("search-btn")?.click();
+    });
+    document.getElementById("fab-ai")?.addEventListener("click", async () => {
       aiDrawer.classList.add("open");
       await loadHistory();
     });
-    document.getElementById("close-drawer").addEventListener("click", () => aiDrawer.classList.remove("open"));
-    document.getElementById("clear-chat").addEventListener("click", async () => {
-      await fetch("/api/history?session_id=default", { method: "DELETE", credentials: "include" });
-      aiLog.innerHTML = "";
+    document.getElementById("close-drawer")?.addEventListener("click", () => aiDrawer.classList.remove("open"));
+    document.getElementById("clear-chat")?.addEventListener("click", async () => {
+      try {
+        await fetch(`/api/history?session_id=${encodeURIComponent(state.sessionId)}`, { method: "DELETE", credentials: "include" });
+        aiLog.innerHTML = "";
+      } catch {}
     });
-
-    document.getElementById("ai-form").addEventListener("submit", async (e) => {
+    document.getElementById("ai-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (state.busy) return;
       const input = document.getElementById("ai-input");
-      const message = input.value.trim();
-      if (!message) return;
-      input.value = "";
+      const msg = (input?.value || "").trim();
+      if (!msg) return;
       state.busy = true;
-
-      appendBubble("user", message);
-      const replyEl = appendBubble("assistant", "");
-
+      input.value = "";
+      appendBubble("user", msg);
+      const assistantEl = appendBubble("assistant", "Thinking...");
+      let fullReply = "";
       try {
         const res = await fetch("/api/chat/stream", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "include",
-          body: JSON.stringify({ message, session_id: "default", surah_num: state.activeSurah }),
+          body: JSON.stringify({
+            message: msg,
+            session_id: state.sessionId,
+            surah_num: state.tab === "quran" ? state.activeSurah : null,
+          }),
         });
-        const reader = res.body.getReader();
+        const reader = res.body?.getReader();
         const decoder = new TextDecoder();
-        let buf = "";
-        while (true) {
-          const { value, done } = await reader.read();
+        let buffer = "";
+        while (reader) {
+          const { done, value } = await reader.read();
           if (done) break;
-          buf += decoder.decode(value, { stream: true });
-          const parts = buf.split("\n\n");
-          buf = parts.pop() || "";
+          buffer += decoder.decode(value, { stream: true });
+          const parts = buffer.split("\n\n");
+          buffer = parts.pop() || "";
           for (const part of parts) {
-            const line = part.split("\n").find(l => l.startsWith("data: "));
-            if (!line) continue;
-            const raw = line.slice(6).trim();
-            if (raw === "[DONE]") break;
-            try {
-              const obj = JSON.parse(raw);
-              if (obj.delta) {
-                replyEl.dataset.raw += obj.delta;
-                replyEl.innerHTML = renderAssistantMarkdown(replyEl.dataset.raw);
-                aiLog.scrollTop = aiLog.scrollHeight;
-              } else if (obj.error) {
-                replyEl.innerHTML = renderAssistantMarkdown(obj.error);
-              }
-            } catch {}
+            for (const line of part.split("\n")) {
+              if (!line.startsWith("data: ")) continue;
+              const raw = line.slice(6).trim();
+              if (!raw || raw === "[DONE]") continue;
+              try {
+                const obj = JSON.parse(raw);
+                if (obj.delta) {
+                  fullReply += obj.delta;
+                  assistantEl.innerHTML = renderAssistantMarkdown(fullReply);
+                } else if (obj.error) {
+                  assistantEl.textContent = obj.error;
+                }
+              } catch {}
+            }
           }
         }
+        if (!fullReply) assistantEl.textContent = "No response received.";
       } catch (err) {
-        replyEl.innerHTML = renderAssistantMarkdown(`Error: ${err.message}`);
+        assistantEl.textContent = `Chat error: ${err.message}`;
       } finally {
         state.busy = false;
       }
     });
 
-    (async function init() {
-      try {
-        const [sRes, cRes, vRes, fRes] = await Promise.all([
-          fetch("/api/surahs", { credentials: "include" }),
-          fetch("/api/catalog", { credentials: "include" }),
-          fetch("/videos.json", { credentials: "include" }).catch(() => null),
-          fetch("/api/friday-sermons", { credentials: "include" }).catch(() => null),
-        ]);
-        if (sRes && sRes.ok) {
-          const sData = await sRes.json();
-          state.surahs = sData.surahs || [];
-        }
-        if (cRes && cRes.ok) {
-          const cData = await cRes.json();
-          state.catalog = cData.files || [];
-        }
-        if (vRes && vRes.ok) {
-          const vData = await vRes.json();
-          const rawVideos = Array.isArray(vData) ? vData : (vData.videos || vData.items || []);
-          state.videos = rawVideos.filter(v => v && v.category !== "friday_sermon");
-        }
-        if (fRes && fRes.ok) {
-          const fData = await fRes.json();
-          state.sermons = fData.sermons || [];
-          state.sermonYears = fData.years || [];
-          document.getElementById("home-sermon-summary").textContent =
-            `${state.sermons.length} sermons loaded • isolated from videos`;
-        }
-      } catch {}
-
-      if (!state.surahs.length) {
-        state.surahs = Array.from({ length: 114 }, (_, i) => ({ number: i + 1, englishName: `Surah ${i + 1}` }));
-      }
-      renderSurahButtons();
-      renderCatalogLists();
-      renderSermonYears();
-      statusPill.textContent = `Surahs: ${state.surahs.length} • Sermons: ${state.sermons.length}`;
-    })();
+    initApp();
   </script>
 </body>
 </html>

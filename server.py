@@ -3,11 +3,11 @@ import hmac
 import json
 import os
 import re
-import urllib.request
-import urllib.parse
 import secrets
 import sqlite3
 import time
+import urllib.parse
+import urllib.request
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -16,7 +16,7 @@ from urllib.parse import quote_plus
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -27,6 +27,7 @@ SERMONS_DIR = PDFS_DIR / "friday_sermons"
 STATIC_DIR = BASE_DIR / "static"
 INDEX_FILE = BASE_DIR / "index.html"
 CATALOG_FILE = BASE_DIR / "catalog.json"
+SERMON_VIDEOS_FILE = Path(os.environ.get("SERMON_VIDEOS_PATH", str(BASE_DIR / "sermon_videos.json")))
 DB_PATH = Path(os.environ.get("CHAT_DB_PATH", str(BASE_DIR / "chat_history.db")))
 
 SESSION_COOKIE = "alislam_sid"
@@ -40,6 +41,14 @@ OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "llama3.2").strip()
 _SURAH_CACHE: Dict[int, Dict[str, Any]] = {}
 _SERMON_CACHE: Dict[str, Dict[str, Any]] = {}
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+YT_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
+YT_EXTRACT_PATTERNS = [
+    re.compile(r"youtube-nocookie\.com/embed/([A-Za-z0-9_-]{11})"),
+    re.compile(r"youtube\.com/embed/([A-Za-z0-9_-]{11})"),
+    re.compile(r"youtu\.be/([A-Za-z0-9_-]{11})"),
+    re.compile(r"(?:v=|/shorts/)([A-Za-z0-9_-]{11})"),
+    re.compile(r'"videoId"\s*:\s*"([A-Za-z0-9_-]{11})"'),
+]
 
 
 def init_db() -> None:
@@ -100,6 +109,40 @@ def get_or_create_user_id(request: Request, response: Response) -> str:
     return uid
 
 
+def _extract_yt_id(value: Optional[str]) -> str:
+    raw = (value or "").strip()
+    if not raw:
+        return ""
+    if YT_ID_RE.match(raw):
+        return raw
+    for pat in YT_EXTRACT_PATTERNS:
+        m = pat.search(raw)
+        if m:
+            return m.group(1)
+    return ""
+
+
+def _load_sermon_videos_map() -> Dict[str, Any]:
+    if not SERMON_VIDEOS_FILE.is_file():
+        return {}
+    try:
+        data = json.loads(SERMON_VIDEOS_FILE.read_text(encoding="utf-8-sig") or "{}")
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _save_sermon_videos_map(data: Dict[str, Any]) -> None:
+    try:
+        SERMON_VIDEOS_FILE.parent.mkdir(parents=True, exist_ok=True)
+        SERMON_VIDEOS_FILE.write_text(
+            json.dumps(data, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+    except Exception:
+        pass
+
+
 def _is_friday_sermon_path(path: Path) -> bool:
     return "friday_sermons" in {part.lower() for part in path.parts}
 
@@ -116,6 +159,7 @@ def _load_sermon_file(path: Path) -> Dict[str, Any]:
     text_str = str(raw.get("text") or "")
     title_str = str(raw.get("title") or date_str)
     yt_url = str(raw.get("youtube_url") or raw.get("video_url") or "").strip()
+    yt_id = _extract_yt_id(str(raw.get("youtube_id") or yt_url))
     yt_query = f"{title_str} Friday Sermon {date_str} MTA International".strip()
     record = {
         "id": date_str,
@@ -127,13 +171,110 @@ def _load_sermon_file(path: Path) -> Dict[str, Any]:
         "url": raw.get("url", ""),
         "video_url": yt_url,
         "youtube_url": yt_url,
+        "youtube_id": yt_id,
         "youtube_search_url": f"https://www.youtube.com/results?search_query={quote_plus(yt_query)}",
+        "stream_url": f"/api/friday-sermons/stream/{date_str}",
         "text": text_str,
         "excerpt": text_str[:280],
         "path": path.relative_to(BASE_DIR).as_posix(),
     }
     _SERMON_CACHE[cache_key] = record
     return record
+
+
+def _fetch_alislam_yt_candidates(date_str: str) -> List[str]:
+    if not DATE_RE.match(date_str or ""):
+        return []
+    url = f"https://www.alislam.org/friday-sermon/{date_str}.html"
+    try:
+        req = urllib.request.Request(
+            url,
+            headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"},
+        )
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            html = resp.read().decode("utf-8", errors="ignore")
+        found: List[str] = []
+        for pat in YT_EXTRACT_PATTERNS:
+            for cid in pat.findall(html):
+                if cid not in found:
+                    found.append(cid)
+        return found[:8]
+    except Exception:
+        return []
+
+
+def _yt_candidate_score(video_id: str, title: str, html_blob: str) -> int:
+    score = 0
+    low_title = (title or "").lower()
+    if "friday sermon" in low_title or "khutba" in low_title or "jalsa" in low_title:
+        score += 40
+    if "mta" in low_title or "al islam" in low_title:
+        score += 25
+    if any(k in low_title for k in ("#shorts", "shorts", "clip", "highlight", "reel")):
+        score -= 120
+    idx = html_blob.find(video_id)
+    if idx != -1:
+        window = html_blob[max(0, idx - 250) : idx + 900].lower()
+        if "/shorts/" in window or "shorts" in window:
+            score -= 150
+        for dm in re.findall(r'"simpleText":"(\d{1,2}:\d{2}(?::\d{2})?)"', window):
+            parts = [int(x) for x in dm.split(":")]
+            secs = (
+                parts[0] * 3600 + parts[1] * 60 + parts[2]
+                if len(parts) == 3
+                else parts[0] * 60 + parts[1]
+            )
+            if secs >= 1800:
+                score += 80
+            elif secs >= 900:
+                score += 35
+            elif secs <= 180:
+                score -= 120
+    return score
+
+
+def _search_yt_candidates(query: str) -> List[str]:
+    search_url = f"https://www.youtube.com/results?search_query={quote_plus(query)}&sp=EgIQAQ%253D%253D"
+    try:
+        req = urllib.request.Request(
+            search_url,
+            headers={
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+                "Accept-Language": "en-US,en;q=0.9",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            html = resp.read().decode("utf-8", errors="ignore")
+        seen: List[str] = []
+        for cid in re.findall(r'"videoId":"([A-Za-z0-9_-]{11})"', html):
+            if cid not in seen:
+                seen.append(cid)
+        scored: List[tuple[int, str]] = []
+        for cid in seen[:18]:
+            t_match = re.search(rf'"videoId":"{re.escape(cid)}".*?"title":\s*\{{[^}}]*"text":"([^"]+)"', html)
+            t_val = t_match.group(1) if t_match else ""
+            scored.append((_yt_candidate_score(cid, t_val, html), cid))
+        scored.sort(key=lambda x: x[0], reverse=True)
+        filtered = [cid for sc, cid in scored if sc > -80]
+        return (filtered or [cid for _, cid in scored])[:12]
+    except Exception:
+        return []
+
+
+def _is_embeddable_yt(video_id: str) -> bool:
+    if not YT_ID_RE.match(video_id or ""):
+        return False
+    oembed_url = (
+        "https://www.youtube.com/oembed?url="
+        + urllib.parse.quote(f"https://www.youtube.com/watch?v={video_id}", safe="")
+        + "&format=json"
+    )
+    try:
+        req = urllib.request.Request(oembed_url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=3) as resp:
+            return resp.status == 200
+    except Exception:
+        return True
 
 
 @asynccontextmanager
@@ -249,6 +390,7 @@ async def list_friday_sermons(
     if not SERMONS_DIR.is_dir():
         return {"category": "friday_sermon", "years": [], "count": 0, "sermons": []}
 
+    videos_map = _load_sermon_videos_map()
     years_found = sorted(
         {
             int(p.parent.name)
@@ -272,6 +414,12 @@ async def list_friday_sermons(
             continue
         if search_term and search_term not in rec["title"].lower() and search_term not in rec["text"].lower():
             continue
+        entry = videos_map.get(rec["date"]) or {}
+        mapped_id = (
+            _extract_yt_id(entry)
+            if isinstance(entry, str)
+            else _extract_yt_id(str(entry.get("youtube_id") or entry.get("youtube_url") or entry.get("video_url") or ""))
+        )
         items.append(
             {
                 "id": rec["id"],
@@ -281,6 +429,8 @@ async def list_friday_sermons(
                 "media_type": "text",
                 "title": rec["title"],
                 "url": rec["url"],
+                "youtube_id": mapped_id or rec["youtube_id"],
+                "stream_url": rec["stream_url"],
                 "excerpt": rec["excerpt"],
                 "path": rec["path"],
             }
@@ -309,7 +459,162 @@ async def get_friday_sermon(date_str: str) -> Dict[str, Any]:
     target = (root / date_str[:4] / f"{date_str}.json").resolve()
     if root not in target.parents or not target.is_file():
         raise HTTPException(status_code=404, detail="Friday sermon not found")
-    return _load_sermon_file(target)
+    rec = dict(_load_sermon_file(target))
+    videos_map = _load_sermon_videos_map()
+    entry = videos_map.get(date_str) or {}
+    mapped_id = (
+        _extract_yt_id(entry)
+        if isinstance(entry, str)
+        else _extract_yt_id(str(entry.get("youtube_id") or entry.get("youtube_url") or entry.get("video_url") or ""))
+    )
+    if mapped_id:
+        rec["youtube_id"] = mapped_id
+    return rec
+
+
+@app.get("/api/friday-sermons/stream/{date_str}")
+async def stream_friday_sermon_video(date_str: str):
+    if not DATE_RE.match(date_str):
+        raise HTTPException(status_code=400, detail="Date must be YYYY-MM-DD")
+    videos_map = _load_sermon_videos_map()
+    entry = videos_map.get(date_str) or {}
+    if isinstance(entry, str):
+        entry = {"video_url": entry}
+    direct_url = str(
+        entry.get("stream_url") or entry.get("mp4_url") or entry.get("video_url") or ""
+    ).strip()
+    if direct_url.startswith(("http://", "https://")) and not _extract_yt_id(direct_url):
+        return RedirectResponse(url=direct_url, status_code=307)
+    raise HTTPException(status_code=404, detail="No direct video stream mapped for this date")
+
+
+@app.get("/api/friday-sermons/resolve-youtube/{date_str}")
+async def resolve_friday_sermon_youtube(
+    date_str: str,
+    title: str = "",
+    skip: str = "",
+) -> Dict[str, Any]:
+    if not DATE_RE.match(date_str):
+        raise HTTPException(status_code=400, detail="Date must be YYYY-MM-DD")
+    videos_map = _load_sermon_videos_map()
+    skip_set = {x.strip() for x in (skip or "").split(",") if x.strip()}
+    entry = videos_map.get(date_str) or {}
+    if isinstance(entry, str):
+        entry = {"youtube_url": entry}
+    cached_id = _extract_yt_id(
+        str(entry.get("youtube_id") or entry.get("youtube_url") or entry.get("video_url") or "")
+    )
+    query = f"{title} full Friday Sermon {date_str} MTA International".strip()
+    search_embed = (
+        f"https://www.youtube-nocookie.com/embed?listType=search&list={quote_plus(query)}&rel=0&autoplay=1&mute=1"
+    )
+    if cached_id and cached_id not in skip_set:
+        return {
+            "date": date_str,
+            "youtube_id": cached_id,
+            "embed_url": f"https://www.youtube-nocookie.com/embed/{cached_id}?rel=0&autoplay=1&mute=1",
+            "search_embed_url": search_embed,
+            "source": "cache",
+        }
+    for cand in _fetch_alislam_yt_candidates(date_str) + _search_yt_candidates(query):
+        if cand in skip_set:
+            continue
+        if _is_embeddable_yt(cand):
+            return {
+                "date": date_str,
+                "youtube_id": cand,
+                "embed_url": f"https://www.youtube-nocookie.com/embed/{cand}?rel=0&autoplay=1&mute=1",
+                "search_embed_url": search_embed,
+                "source": "resolved",
+            }
+    return {
+        "date": date_str,
+        "youtube_id": "",
+        "embed_url": search_embed,
+        "search_embed_url": search_embed,
+        "source": "search_fallback",
+    }
+
+
+@app.get("/api/friday-sermons/full-youtube/{date_str}")
+async def full_friday_sermon_youtube(
+    date_str: str,
+    title: str = "",
+    skip: str = "",
+    offset: int = 0,
+) -> Dict[str, Any]:
+    if not DATE_RE.match(date_str):
+        raise HTTPException(status_code=400, detail="Date must be YYYY-MM-DD")
+    videos_map = _load_sermon_videos_map()
+    skip_set = {x.strip() for x in (skip or "").split(",") if x.strip()}
+    entry = videos_map.get(date_str) or {}
+    if isinstance(entry, str):
+        entry = {"youtube_url": entry}
+
+    candidates: List[str] = []
+    cached_id = _extract_yt_id(
+        str(entry.get("youtube_id") or entry.get("youtube_url") or entry.get("video_url") or "")
+    )
+    if cached_id and cached_id not in skip_set:
+        candidates.append(cached_id)
+
+    for raw_c in entry.get("candidates") or []:
+        cid = _extract_yt_id(str(raw_c))
+        if cid and cid not in skip_set and cid not in candidates:
+            candidates.append(cid)
+
+    if not candidates:
+        for cid in _fetch_alislam_yt_candidates(date_str):
+            if cid not in skip_set and cid not in candidates:
+                candidates.append(cid)
+
+    clean_title = (title or "").strip()
+    if not candidates:
+        queries = [
+            f'"{clean_title}" "Friday Sermon" MTA International'
+            if clean_title
+            else f"Friday Sermon {date_str} MTA International",
+            f"Hazrat Khalifatul Masih V Friday Sermon {date_str} full MTA",
+        ]
+        for q in queries:
+            for cid in _search_yt_candidates(q):
+                if cid not in skip_set and cid not in candidates:
+                    candidates.append(cid)
+
+    verified = [cid for cid in candidates[:6] if _is_embeddable_yt(cid)]
+    pool = verified or candidates
+    chosen = pool[max(0, int(offset)) % len(pool)] if pool else ""
+
+    alislam_url = f"https://www.alislam.org/friday-sermon/{date_str}.html"
+    search_q = quote_plus(f"{clean_title} Friday Sermon {date_str} MTA International".strip())
+    watch_url = f"https://www.youtube.com/watch?v={chosen}" if chosen else alislam_url
+    embed_url = (
+        f"https://www.youtube-nocookie.com/embed/{chosen}?rel=0&autoplay=1&mute=1"
+        if chosen
+        else f"https://www.youtube-nocookie.com/embed?listType=search&list={search_q}&rel=0&autoplay=1&mute=1"
+    )
+    return {
+        "date": date_str,
+        "youtube_id": chosen,
+        "watch_url": watch_url,
+        "embed_url": embed_url,
+        "alislam_url": alislam_url,
+        "candidates": pool[:8],
+    }
+
+
+@app.post("/api/friday-sermons/set-youtube/{date_str}")
+async def set_friday_sermon_youtube(date_str: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+    if not DATE_RE.match(date_str):
+        raise HTTPException(status_code=400, detail="Date must be YYYY-MM-DD")
+    raw = str((payload or {}).get("youtube_id") or (payload or {}).get("youtube_url") or "").strip()
+    yt_id = _extract_yt_id(raw)
+    if not yt_id:
+        raise HTTPException(status_code=400, detail="Invalid YouTube video ID or URL")
+    videos_map = _load_sermon_videos_map()
+    videos_map[date_str] = {"youtube_id": yt_id, "source": "manual"}
+    _save_sermon_videos_map(videos_map)
+    return {"date": date_str, "youtube_id": yt_id, "saved": True}
 
 
 @app.get("/api/catalog")
@@ -548,203 +853,6 @@ async def chat_stream(req: ChatRequest, request: Request, response: Response) ->
     )
 
 
-
-def _is_embeddable_yt(video_id: str) -> bool:
-    if not re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id or ""):
-        return False
-    oembed_url = "https://www.youtube.com/oembed?url=" + urllib.parse.quote(f"https://www.youtube.com/watch?v={video_id}", safe="") + "&format=json"
-    try:
-        req = urllib.request.Request(oembed_url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=4) as resp:
-            return resp.status == 200
-    except Exception:
-        return False
-
-def _parse_iso_duration_seconds(iso_dur: str) -> int:
-    m = re.match(r"^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$", (iso_dur or "").strip())
-    if not m:
-        return 0
-    return int(m.group(1) or 0) * 3600 + int(m.group(2) or 0) * 60 + int(m.group(3) or 0)
-
-def _yt_candidate_score(video_id: str, title: str, html_blob: str) -> int:
-    score = 0
-    low_title = (title or "").lower()
-    if "friday sermon" in low_title or "khutba" in low_title or "jalsa" in low_title:
-        score += 40
-    if "mta" in low_title or "al islam" in low_title:
-        score += 25
-    if "#shorts" in low_title or "shorts" in low_title or "clip" in low_title or "highlight" in low_title or "reel" in low_title:
-        score -= 120
-    # Check rough duration text near videoId in search HTML if present
-    idx = html_blob.find(video_id)
-    if idx != -1:
-        window = html_blob[max(0, idx - 200): idx + 900].lower()
-        if "shorts" in window or "/shorts/" in window:
-            score -= 150
-        # Match lengths like "1:04:12" or "52:10" (full sermons are usually 30+ min)
-        dur_matches = re.findall(r'"simpleText":"(\d{1,2}:\d{2}(?::\d{2})?)"', window)
-        for dm in dur_matches:
-            parts = [int(x) for x in dm.split(":")]
-            secs = parts[0]*3600 + parts[1]*60 + parts[2] if len(parts) == 3 else parts[0]*60 + parts[1]
-            if secs >= 1800:
-                score += 80
-            elif secs >= 900:
-                score += 35
-            elif secs <= 180:
-                score -= 120
-    return score
-
-def _search_yt_candidates(query: str) -> list:
-    search_url = f"https://www.youtube.com/results?search_query={quote_plus(query)}&sp=EgIQAQ%253D%253D"
-    try:
-        req = urllib.request.Request(
-            search_url,
-            headers={
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-                "Accept-Language": "en-US,en;q=0.9",
-            },
-        )
-        with urllib.request.urlopen(req, timeout=6) as resp:
-            html = resp.read().decode("utf-8", errors="ignore")
-        seen = []
-        for cand in re.findall(r'"videoId":"([A-Za-z0-9_-]{11})"', html):
-            if cand not in seen:
-                seen.append(cand)
-        scored = []
-        for cand in seen[:18]:
-            t_match = re.search(rf'"videoId":"{re.escape(cand)}".*?"title":\s*\{{[^}}]*"text":"([^"]+)"', html)
-            t_val = t_match.group(1) if t_match else ""
-            scored.append((_yt_candidate_score(cand, t_val, html), cand))
-        scored.sort(key=lambda x: x[0], reverse=True)
-        return [cand for score, cand in scored if score > -80] or seen[:12]
-    except Exception:
-        return []
-@app.get("/api/friday-sermons/resolve-youtube/{date_str}")
-def resolve_friday_sermon_youtube(date_str: str, title: str = "", skip: str = ""):
-    videos_map = _load_sermon_videos_map() if "_load_sermon_videos_map" in globals() else {}
-    skip_set = {x.strip() for x in (skip or "").split(",") if x.strip()}
-    entry = videos_map.get(date_str) or {}
-    if isinstance(entry, str):
-        entry = {"youtube_url": entry}
-    cached_id = _extract_yt_id(str(entry.get("youtube_id") or entry.get("youtube_url") or entry.get("video_url") or ""))
-
-    query = f"{title} full Friday Sermon {date_str} MTA International".strip()
-    search_embed = f"https://www.youtube-nocookie.com/embed?listType=search&list={quote_plus(query)}&rel=0&autoplay=1&mute=1"
-
-    if cached_id and cached_id not in skip_set:
-        return {
-            "date": date_str,
-            "youtube_id": cached_id,
-            "embed_url": f"https://www.youtube-nocookie.com/embed/{cached_id}?rel=0&autoplay=1&mute=1",
-            "search_embed_url": search_embed,
-            "source": "cache",
-        }
-
-    queries = [
-        f"{title} full Friday Sermon {date_str} MTA International".strip(),
-        f"Friday Sermon {date_str} Hazrat Khalifatul Masih V full MTA".strip(),
-        f"{title} MTA".strip(),
-    ]
-    for q in queries:
-        for cand in _search_yt_candidates(q):
-            if cand in skip_set:
-                continue
-            if _is_embeddable_yt(cand):
-                return {
-                    "date": date_str,
-                    "youtube_id": cand,
-                    "embed_url": f"https://www.youtube-nocookie.com/embed/{cand}?rel=0&autoplay=1&mute=1",
-                    "search_embed_url": search_embed,
-                    "source": "search",
-                }
-
-    return {
-        "date": date_str,
-        "youtube_id": "",
-        "embed_url": search_embed,
-        "search_embed_url": search_embed,
-        "source": "search_fallback",
-    }
-
-@app.post("/api/friday-sermons/set-youtube/{date_str}")
-def set_friday_sermon_youtube(date_str: str, payload: Dict[str, Any]):
-    raw = str((payload or {}).get("youtube_id") or (payload or {}).get("youtube_url") or "").strip()
-    yt_id = _extract_yt_id(raw)
-    if not yt_id:
-        raise HTTPException(status_code=400, detail="Invalid YouTube video ID or URL")
-    videos_map = _load_sermon_videos_map() if "_load_sermon_videos_map" in globals() else {}
-    videos_map[date_str] = {"youtube_id": yt_id}
-    try:
-        target = SERMON_VIDEOS_FILE if "SERMON_VIDEOS_FILE" in globals() else (BASE_DIR / "sermon_videos.json")
-        target.write_text(json.dumps(videos_map, indent=2) + "\n", encoding="utf-8")
-    except Exception:
-        pass
-    return {"date": date_str, "youtube_id": yt_id, "saved": True}
-@app.post("/api/friday-sermons/set-youtube/{date_str}")
-def set_friday_sermon_youtube(date_str: str, payload: Dict[str, Any]):
-    raw = str((payload or {}).get("youtube_id") or "").strip()
-    m = re.search(r"(?:v=|/embed/|youtu\.be/)([A-Za-z0-9_-]{11})", raw)
-    yt_id = raw if re.fullmatch(r"[A-Za-z0-9_-]{11}", raw) else (m.group(1) if m else "")
-    if not yt_id:
-        raise HTTPException(status_code=400, detail="Invalid YouTube video ID")
-    videos_map = _load_sermon_videos_map()
-    videos_map[date_str] = {"youtube_id": yt_id}
-    try:
-        SERMON_VIDEOS_FILE.write_text(json.dumps(videos_map, indent=2), encoding="utf-8")
-    except Exception:
-        pass
-    return {"date": date_str, "youtube_id": yt_id, "saved": True}
-
-@app.get("/api/friday-sermons/full-youtube/{date_str}")
-def full_friday_sermon_youtube(date_str: str, title: str = "", skip: str = "", offset: int = 0):
-    videos_map = _load_sermon_videos_map() if "_load_sermon_videos_map" in globals() else {}
-    skip_set = {x.strip() for x in (skip or "").split(",") if x.strip()}
-    entry = videos_map.get(date_str) or {}
-    if isinstance(entry, str):
-        entry = {"youtube_url": entry}
-
-    candidates = []
-    cached_id = _extract_yt_id(str(entry.get("youtube_id") or entry.get("youtube_url") or entry.get("video_url") or "")) if "_extract_yt_id" in globals() else ""
-    if cached_id and cached_id not in skip_set:
-        candidates.append(cached_id)
-    for c in (entry.get("candidates") or []):
-        cid = _extract_yt_id(str(c)) if "_extract_yt_id" in globals() else str(c).strip()
-        if cid and cid not in skip_set and cid not in candidates:
-            candidates.append(cid)
-
-    if not candidates and "_fetch_alislam_yt_id" in globals():
-        aid = _fetch_alislam_yt_id(date_str)
-        if aid and aid not in skip_set:
-            candidates.append(aid)
-
-    clean_title = (title or "").strip()
-    if not candidates and "_search_yt_candidates" in globals():
-        for q in [
-            f'"{clean_title}" "Friday Sermon" MTA International' if clean_title else f"Friday Sermon {date_str} MTA International",
-            f"Hazrat Khalifatul Masih V Friday Sermon {date_str} MTA",
-        ]:
-            try:
-                for cid in _search_yt_candidates(q):
-                    if cid and cid not in skip_set and cid not in candidates:
-                        candidates.append(cid)
-            except Exception:
-                pass
-
-    chosen = candidates[max(0, int(offset)) % len(candidates)] if candidates else ""
-    search_q = quote_plus(f"{clean_title} Friday Sermon {date_str} MTA International".strip())
-    watch_url = f"https://www.youtube.com/watch?v={chosen}" if chosen else f"https://www.alislam.org/friday-sermon/{date_str}.html"
-    embed_url = (
-        f"https://www.youtube-nocookie.com/embed/{chosen}?rel=0&autoplay=1&mute=1"
-        if chosen
-        else f"https://www.youtube-nocookie.com/embed?listType=search&list={search_q}&rel=0&autoplay=1&mute=1"
-    )
-    return {
-        "date": date_str,
-        "youtube_id": chosen,
-        "watch_url": watch_url,
-        "embed_url": embed_url,
-        "candidates": candidates[:8],
-    }
 if __name__ == "__main__":
     import uvicorn
 
