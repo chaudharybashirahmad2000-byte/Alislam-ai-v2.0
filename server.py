@@ -702,55 +702,48 @@ def full_friday_sermon_youtube(date_str: str, title: str = "", skip: str = "", o
     entry = videos_map.get(date_str) or {}
     if isinstance(entry, str):
         entry = {"youtube_url": entry}
-    cached_id = _extract_yt_id(str(entry.get("youtube_id") or entry.get("youtube_url") or entry.get("video_url") or "")) if "_extract_yt_id" in globals() else ""
-
-    clean_title = (title or "").strip()
-    queries = [
-        f'"{clean_title}" "Friday Sermon" MTA International' if clean_title else f"Friday Sermon {date_str} MTA International",
-        f"Hazrat Khalifatul Masih V Friday Sermon {date_str} MTA",
-        f"{clean_title} Friday Sermon MTA".strip(),
-    ]
 
     candidates = []
+    cached_id = _extract_yt_id(str(entry.get("youtube_id") or entry.get("youtube_url") or entry.get("video_url") or "")) if "_extract_yt_id" in globals() else ""
     if cached_id and cached_id not in skip_set:
         candidates.append(cached_id)
+    for c in (entry.get("candidates") or []):
+        cid = _extract_yt_id(str(c)) if "_extract_yt_id" in globals() else str(c).strip()
+        if cid and cid not in skip_set and cid not in candidates:
+            candidates.append(cid)
 
-    for q in queries:
-        try:
-            found = _search_yt_candidates(q) if "_search_yt_candidates" in globals() else []
-        except Exception:
-            found = []
-        for cid in found:
-            if cid and cid not in skip_set and cid not in candidates:
-                candidates.append(cid)
+    if not candidates and "_fetch_alislam_yt_id" in globals():
+        aid = _fetch_alislam_yt_id(date_str)
+        if aid and aid not in skip_set:
+            candidates.append(aid)
 
-    verified = []
-    for cid in candidates[:12]:
-        oembed_url = "https://www.youtube.com/oembed?url=" + urllib.parse.quote(f"https://www.youtube.com/watch?v={cid}", safe="") + "&format=json"
-        ok = False
-        try:
-            req = urllib.request.Request(oembed_url, headers={"User-Agent": "Mozilla/5.0"})
-            with urllib.request.urlopen(req, timeout=4) as resp:
-                ok = (resp.status == 200)
-        except Exception:
-            ok = False
-        if ok:
-            verified.append(cid)
+    clean_title = (title or "").strip()
+    if not candidates and "_search_yt_candidates" in globals():
+        for q in [
+            f'"{clean_title}" "Friday Sermon" MTA International' if clean_title else f"Friday Sermon {date_str} MTA International",
+            f"Hazrat Khalifatul Masih V Friday Sermon {date_str} MTA",
+        ]:
+            try:
+                for cid in _search_yt_candidates(q):
+                    if cid and cid not in skip_set and cid not in candidates:
+                        candidates.append(cid)
+            except Exception:
+                pass
 
-    pool = verified if verified else candidates
-    chosen = pool[max(0, int(offset)) % len(pool)] if pool else ""
-
-    search_q = quote_plus(f"{clean_title} Friday Sermon {date_str} MTA International full".strip())
-    watch_url = f"https://www.youtube.com/watch?v={chosen}" if chosen else f"https://www.youtube.com/results?search_query={search_q}&sp=EgIQAQ%253D%253D"
-    embed_url = f"https://www.youtube-nocookie.com/embed/{chosen}?rel=0&autoplay=1&mute=1" if chosen else ""
-
+    chosen = candidates[max(0, int(offset)) % len(candidates)] if candidates else ""
+    search_q = quote_plus(f"{clean_title} Friday Sermon {date_str} MTA International".strip())
+    watch_url = f"https://www.youtube.com/watch?v={chosen}" if chosen else f"https://www.alislam.org/friday-sermon/{date_str}.html"
+    embed_url = (
+        f"https://www.youtube-nocookie.com/embed/{chosen}?rel=0&autoplay=1&mute=1"
+        if chosen
+        else f"https://www.youtube-nocookie.com/embed?listType=search&list={search_q}&rel=0&autoplay=1&mute=1"
+    )
     return {
         "date": date_str,
         "youtube_id": chosen,
         "watch_url": watch_url,
         "embed_url": embed_url,
-        "verified": bool(verified),
-        "candidates": pool[:8],
+        "candidates": candidates[:8],
     }
 if __name__ == "__main__":
     import uvicorn
