@@ -950,8 +950,8 @@
         let watchUrl = data.youtube_url || data.video_url || `https://www.youtube.com/results?search_query=${searchQuery}&sp=EgIQAQ%253D%253D`;
         let ytId = extractYouTubeId(data.youtube_id || data.youtube_url || data.video_url || "");
         let embedUrl = ytId
-          ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?rel=0&autoplay=1&mute=1`
-          : `https://www.youtube-nocookie.com/embed?listType=search&list=${searchQuery}&rel=0&autoplay=1&mute=1`;
+          ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?rel=0&autoplay=1`
+          : `https://www.youtube-nocookie.com/embed?listType=search&list=${searchQuery}&rel=0&autoplay=1`;
 
         async function resolveFullSermon() {
           const ctrl = new AbortController();
@@ -971,8 +971,8 @@
             if (rData.watch_url) watchUrl = rData.watch_url;
             else if (ytId) watchUrl = `https://www.youtube.com/watch?v=${ytId}`;
             embedUrl = ytId
-              ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?rel=0&autoplay=1&mute=1`
-              : (rData.embed_url || `https://www.youtube-nocookie.com/embed?listType=search&list=${searchQuery}&rel=0&autoplay=1&mute=1`);
+              ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?rel=0&autoplay=1`
+              : (rData.embed_url || `https://www.youtube-nocookie.com/embed?listType=search&list=${searchQuery}&rel=0&autoplay=1`);
           } catch {
             sourceLabel = "fallback";
           } finally {
@@ -1039,7 +1039,7 @@
             ytId = candidates[candIndex];
             sourceLabel = `candidate ${candIndex + 1}/${candidates.length}`;
             watchUrl = `https://www.youtube.com/watch?v=${ytId}`;
-            embedUrl = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?rel=0&autoplay=1&mute=1`;
+            embedUrl = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?rel=0&autoplay=1`;
             syncPlayer();
             return;
           }

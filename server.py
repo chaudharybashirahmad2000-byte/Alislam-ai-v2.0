@@ -506,13 +506,13 @@ async def resolve_friday_sermon_youtube(
     )
     query = f"{title} full Friday Sermon {date_str} MTA International".strip()
     search_embed = (
-        f"https://www.youtube-nocookie.com/embed?listType=search&list={quote_plus(query)}&rel=0&autoplay=1&mute=1"
+        f"https://www.youtube-nocookie.com/embed?listType=search&list={quote_plus(query)}&rel=0&autoplay=1"
     )
     if cached_id and cached_id not in skip_set:
         return {
             "date": date_str,
             "youtube_id": cached_id,
-            "embed_url": f"https://www.youtube-nocookie.com/embed/{cached_id}?rel=0&autoplay=1&mute=1",
+            "embed_url": f"https://www.youtube-nocookie.com/embed/{cached_id}?rel=0&autoplay=1",
             "search_embed_url": search_embed,
             "source": "cache",
         }
@@ -523,7 +523,7 @@ async def resolve_friday_sermon_youtube(
             return {
                 "date": date_str,
                 "youtube_id": cand,
-                "embed_url": f"https://www.youtube-nocookie.com/embed/{cand}?rel=0&autoplay=1&mute=1",
+                "embed_url": f"https://www.youtube-nocookie.com/embed/{cand}?rel=0&autoplay=1",
                 "search_embed_url": search_embed,
                 "source": "resolved",
             }
@@ -589,9 +589,9 @@ async def full_friday_sermon_youtube(
     search_q = quote_plus(f"{clean_title} Friday Sermon {date_str} MTA International".strip())
     watch_url = f"https://www.youtube.com/watch?v={chosen}" if chosen else alislam_url
     embed_url = (
-        f"https://www.youtube-nocookie.com/embed/{chosen}?rel=0&autoplay=1&mute=1"
+        f"https://www.youtube-nocookie.com/embed/{chosen}?rel=0&autoplay=1"
         if chosen
-        else f"https://www.youtube-nocookie.com/embed?listType=search&list={search_q}&rel=0&autoplay=1&mute=1"
+        else f"https://www.youtube-nocookie.com/embed?listType=search&list={search_q}&rel=0&autoplay=1"
     )
     return {
         "date": date_str,
