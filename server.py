@@ -1,4 +1,4 @@
-﻿import hashlib
+import hashlib
 import hmac
 import json
 import os
@@ -119,6 +119,7 @@ def _load_sermon_file(path: Path) -> Dict[str, Any]:
         "media_type": "text",
         "title": str(raw.get("title") or date_str),
         "url": raw.get("url", ""),
+        "video_url": raw.get("video_url", ""),
         "text": text_str,
         "excerpt": text_str[:280],
         "path": path.relative_to(BASE_DIR).as_posix(),

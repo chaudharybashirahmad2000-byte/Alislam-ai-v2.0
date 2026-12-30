@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -763,6 +763,7 @@
       const reader = document.getElementById("sermon-reader");
       reader.classList.remove("hidden");
       reader.innerHTML = `<p style="color:var(--muted);">Loading Friday Sermon ${escapeHtml(dateStr)}...</p>`;
+      reader.scrollIntoView({ behavior: "smooth", block: "start" });
 
       try {
         let data = sermonCache.get(dateStr);
@@ -775,6 +776,10 @@
         const sourceLink = data.url
           ? `<a href="${escapeHtml(data.url)}" target="_blank" rel="noopener" style="font-size:14px;color:var(--green-dark);">Source on Al Islam ↗</a>`
           : "";
+        const videoBlock = data.video_url
+          ? `<div style="margin:12px 0;"><video controls preload="metadata" src="${escapeHtml(data.video_url)}" style="width:100%;max-height:420px;border-radius:10px;background:#000;"></video></div>`
+          : `<p style="color:var(--muted);font-size:14px;">No video file/URL attached to this sermon yet. Use the Al Islam source link above or add <code>video_url</code>.</p>`;
+
         reader.innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;">
             <div>
@@ -783,6 +788,7 @@
             </div>
             ${sourceLink}
           </div>
+          ${videoBlock}
           <div class="sermon-text">${escapeHtml(data.text || "")}</div>
         `;
       } catch (err) {
