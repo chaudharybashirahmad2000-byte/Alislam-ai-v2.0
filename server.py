@@ -9,6 +9,7 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+from urllib.parse import quote_plus
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request, Response
@@ -111,15 +112,20 @@ def _load_sermon_file(path: Path) -> Dict[str, Any]:
     if not isinstance(year_val, int):
         year_val = int(date_str[:4]) if date_str[:4].isdigit() else 0
     text_str = str(raw.get("text") or "")
+    title_str = str(raw.get("title") or date_str)
+    yt_url = str(raw.get("youtube_url") or raw.get("video_url") or "").strip()
+    yt_query = f"{title_str} Friday Sermon {date_str} MTA International".strip()
     record = {
         "id": date_str,
         "date": date_str,
         "year": year_val,
         "category": "friday_sermon",
         "media_type": "text",
-        "title": str(raw.get("title") or date_str),
+        "title": title_str,
         "url": raw.get("url", ""),
-        "video_url": raw.get("video_url", ""),
+        "video_url": yt_url,
+        "youtube_url": yt_url,
+        "youtube_search_url": f"https://www.youtube.com/results?search_query={quote_plus(yt_query)}",
         "text": text_str,
         "excerpt": text_str[:280],
         "path": path.relative_to(BASE_DIR).as_posix(),

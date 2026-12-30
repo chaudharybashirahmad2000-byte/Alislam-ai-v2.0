@@ -207,6 +207,19 @@
       color: var(--muted);
       font-weight: 400;
     }
+    .sermon-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .action-btn {
+      border: 1px solid var(--green);
+      background: #fff;
+      color: var(--green-dark);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .action-btn.primary { background: var(--green); color: #fff; }
     .pdf-tag {
       font-size: 12px;
       color: var(--muted);
@@ -724,6 +737,12 @@
       });
     }
 
+    function extractYouTubeId(url) {
+      if (!url) return "";
+      const m = String(url).match(/(?:v=|\/embed\/|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+      return m ? m[1] : "";
+    }
+
     function renderSermonsList() {
       const q = state.searchQuery.trim().toLowerCase();
       const listEl = document.getElementById("sermons-list");
@@ -741,23 +760,44 @@
         return;
       }
 
-      listEl.innerHTML = items.map(s => `
-        <div class="sermon-item" data-date="${escapeHtml(s.date)}">
-          <div class="sermon-meta">
-            <span class="sermon-date">${escapeHtml(s.date)}</span>
-            <span>${escapeHtml(s.title || s.date)}</span>
-            <span class="sermon-excerpt">${escapeHtml(s.excerpt || "")}</span>
+      listEl.innerHTML = items.map(s => {
+        const ytHref = s.youtube_url || s.video_url || s.youtube_search_url ||
+          `https://www.youtube.com/results?search_query=${encodeURIComponent(`${s.title || s.date} Friday Sermon ${s.date}`)}`;
+        return `
+          <div class="sermon-item" data-date="${escapeHtml(s.date)}">
+            <div class="sermon-meta">
+              <span class="sermon-date">${escapeHtml(s.date)}</span>
+              <span>${escapeHtml(s.title || s.date)}</span>
+              <span class="sermon-excerpt">${escapeHtml(s.excerpt || "")}</span>
+            </div>
+            <div class="sermon-actions">
+              <button class="action-btn primary sermon-read-btn" data-date="${escapeHtml(s.date)}" type="button">Read</button>
+              <a class="action-btn sermon-watch-btn" data-date="${escapeHtml(s.date)}" href="${escapeHtml(ytHref)}" target="_blank" rel="noopener">Watch Video</a>
+            </div>
           </div>
-          <span class="pdf-tag">Sermon JSON</span>
-        </div>
-      `).join("");
+        `;
+      }).join("");
 
       listEl.querySelectorAll(".sermon-item").forEach(el => {
-        el.addEventListener("click", () => openSermon(el.dataset.date));
+        el.addEventListener("click", (e) => {
+          if (e.target.closest(".sermon-watch-btn")) return;
+          openSermon(el.dataset.date, false);
+        });
+      });
+      listEl.querySelectorAll(".sermon-read-btn").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openSermon(btn.dataset.date, false);
+        });
+      });
+      listEl.querySelectorAll(".sermon-watch-btn").forEach(link => {
+        link.addEventListener("click", () => {
+          openSermon(link.dataset.date, true);
+        });
       });
     }
 
-    async function openSermon(dateStr) {
+    async function openSermon(dateStr, showPlayer = false) {
       if (!dateStr) return;
       state.activeSermonDate = dateStr;
       const reader = document.getElementById("sermon-reader");
@@ -773,24 +813,48 @@
           data = await res.json();
           sermonCache.set(dateStr, data);
         }
+
+        const ytUrl = data.youtube_url || data.video_url || "";
+        const ytId = extractYouTubeId(ytUrl);
+        const ytExternal = ytUrl || data.youtube_search_url ||
+          `https://www.youtube.com/results?search_query=${encodeURIComponent(`${data.title || dateStr} Friday Sermon ${dateStr}`)}`;
+
         const sourceLink = data.url
-          ? `<a href="${escapeHtml(data.url)}" target="_blank" rel="noopener" style="font-size:14px;color:var(--green-dark);">Source on Al Islam ↗</a>`
+          ? `<a class="action-btn" href="${escapeHtml(data.url)}" target="_blank" rel="noopener">Source on Al Islam ↗</a>`
           : "";
-        const videoBlock = data.video_url
-          ? `<div style="margin:12px 0;"><video controls preload="metadata" src="${escapeHtml(data.video_url)}" style="width:100%;max-height:420px;border-radius:10px;background:#000;"></video></div>`
-          : `<p style="color:var(--muted);font-size:14px;">No video file/URL attached to this sermon yet. Use the Al Islam source link above or add <code>video_url</code>.</p>`;
+
+        const playerHtml = ytId
+          ? `<div id="sermon-yt-wrap" class="${showPlayer ? "" : "hidden"}" style="margin:12px 0;">
+               <iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}" title="Friday Sermon Video" style="width:100%;aspect-ratio:16/9;border:0;border-radius:10px;background:#000;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+             </div>`
+          : `<div id="sermon-yt-wrap" class="${showPlayer ? "" : "hidden"}" style="margin:12px 0;padding:12px;border:1px solid var(--border);border-radius:10px;background:#f9fcf9;">
+               <p style="margin:0 0 8px;color:var(--muted);font-size:14px;">No direct YouTube video ID is saved for ${escapeHtml(dateStr)} yet.</p>
+               <a class="action-btn primary" href="${escapeHtml(ytExternal)}" target="_blank" rel="noopener">Search &amp; Watch on YouTube ↗</a>
+             </div>`;
 
         reader.innerHTML = `
-          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
             <div>
               <div class="sermon-date">${escapeHtml(data.date)}</div>
               <h3 style="margin:4px 0 0;color:var(--green-dark);">${escapeHtml(data.title || data.date)}</h3>
             </div>
-            ${sourceLink}
+            <div class="sermon-actions">
+              <button id="toggle-yt-player" class="action-btn primary" type="button">${showPlayer ? "Hide Video Player" : "Toggle Video Player"}</button>
+              <a class="action-btn" href="${escapeHtml(ytExternal)}" target="_blank" rel="noopener">YouTube ↗</a>
+              ${sourceLink}
+            </div>
           </div>
-          ${videoBlock}
+          ${playerHtml}
           <div class="sermon-text">${escapeHtml(data.text || "")}</div>
         `;
+
+        document.getElementById("toggle-yt-player")?.addEventListener("click", () => {
+          const wrap = document.getElementById("sermon-yt-wrap");
+          const btn = document.getElementById("toggle-yt-player");
+          if (!wrap || !btn) return;
+          const isHidden = wrap.classList.toggle("hidden");
+          btn.textContent = isHidden ? "Toggle Video Player" : "Hide Video Player";
+        });
       } catch (err) {
         reader.innerHTML = `<p style="color:#7f1d1d;">Could not load sermon ${escapeHtml(dateStr)}: ${escapeHtml(err.message)}</p>`;
       }
