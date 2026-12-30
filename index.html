@@ -772,6 +772,7 @@
             </div>
             <div class="sermon-actions">
               <button class="action-btn primary sermon-read-btn" data-date="${escapeHtml(s.date)}" type="button">Read</button>
+              <button class="action-btn sermon-ask-ai-btn" data-date="${escapeHtml(s.date)}" data-title="${escapeHtml(s.title || s.date)}" type="button">Ask AI</button>
               <a class="action-btn sermon-watch-btn" data-date="${escapeHtml(s.date)}" href="${escapeHtml(ytHref)}" target="_blank" rel="noopener">Watch Video</a>
             </div>
           </div>
@@ -789,6 +790,21 @@
           e.stopPropagation();
           openSermon(btn.dataset.date, false);
         });
+      listEl.querySelectorAll(".sermon-ask-ai-btn").forEach(btn => {
+        btn.addEventListener("click", async (e) => {
+          e.stopPropagation();
+          const d = btn.dataset.date || "";
+          const t = btn.dataset.title || d;
+          state.activeSermonDate = d;
+          aiDrawer.classList.add("open");
+          await loadHistory();
+          const input = document.getElementById("ai-input");
+          if (input) {
+            input.value = `Summarize and explain Friday Sermon (${d} - ${t}).`;
+            input.focus();
+          }
+        });
+      });
       });
       listEl.querySelectorAll(".sermon-watch-btn").forEach(link => {
         link.addEventListener("click", () => {
@@ -841,6 +857,7 @@
             <div class="sermon-actions">
               <button id="toggle-yt-player" class="action-btn primary" type="button">${showPlayer ? "Hide Video Player" : "Toggle Video Player"}</button>
               <a class="action-btn" href="${escapeHtml(ytExternal)}" target="_blank" rel="noopener">YouTube ↗</a>
+              <button id="sermon-reader-ask-ai" class="action-btn" type="button">Ask AI</button>
               ${sourceLink}
             </div>
           </div>
@@ -848,6 +865,15 @@
           <div class="sermon-text">${escapeHtml(data.text || "")}</div>
         `;
 
+        document.getElementById("sermon-reader-ask-ai")?.addEventListener("click", async () => {
+          aiDrawer.classList.add("open");
+          await loadHistory();
+          const input = document.getElementById("ai-input");
+          if (input) {
+            input.value = `Summarize and explain Friday Sermon (${data.date} - ${data.title || data.date}).`;
+            input.focus();
+          }
+        });
         document.getElementById("toggle-yt-player")?.addEventListener("click", () => {
           const wrap = document.getElementById("sermon-yt-wrap");
           const btn = document.getElementById("toggle-yt-player");
