@@ -3,6 +3,7 @@ import hmac
 import json
 import os
 import re
+import urllib.request
 import secrets
 import sqlite3
 import time
@@ -545,6 +546,41 @@ async def chat_stream(req: ChatRequest, request: Request, response: Response) ->
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
 
+
+
+@app.get("/api/friday-sermons/resolve-youtube/{date_str}")
+def resolve_friday_sermon_youtube(date_str: str, title: str = ""):
+    videos_map = _load_sermon_videos_map()
+    entry = videos_map.get(date_str) or {}
+    if isinstance(entry, str):
+        entry = {"youtube_url": entry}
+    raw_id = str(entry.get("youtube_id") or entry.get("youtube_url") or entry.get("video_url") or "").strip()
+    m = re.search(r"(?:v=|/embed/|youtu\.be/)([A-Za-z0-9_-]{11})", raw_id)
+    yt_id = raw_id if re.fullmatch(r"[A-Za-z0-9_-]{11}", raw_id) else (m.group(1) if m else "")
+    if yt_id:
+        return {"date": date_str, "youtube_id": yt_id, "source": "cache"}
+
+    query = quote_plus(f"{title} Friday Sermon {date_str} MTA International".strip())
+    search_url = f"https://www.youtube.com/results?search_query={query}"
+    try:
+        req = urllib.request.Request(
+            search_url,
+            headers={"User-Agent": "Mozilla/5.0", "Accept-Language": "en-US,en;q=0.9"},
+        )
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            html = resp.read().decode("utf-8", errors="ignore")
+        ids = re.findall(r'"videoId":"([A-Za-z0-9_-]{11})"', html)
+        for cand in ids:
+            if cand:
+                videos_map[date_str] = {"youtube_id": cand}
+                try:
+                    SERMON_VIDEOS_FILE.write_text(json.dumps(videos_map, indent=2), encoding="utf-8")
+                except Exception:
+                    pass
+                return {"date": date_str, "youtube_id": cand, "source": "youtube_search"}
+    except Exception:
+        pass
+    return {"date": date_str, "youtube_id": "", "source": "none"}
 
 if __name__ == "__main__":
     import uvicorn
