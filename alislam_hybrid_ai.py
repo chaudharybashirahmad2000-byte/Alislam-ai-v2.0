@@ -1,93 +1,95 @@
 import concurrent.futures
 import json
-import os
 import re
 import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 BASE_DIR = Path(__file__).resolve().parent
 PDF_ROOT = BASE_DIR / "pdfs"
-INDEX_PATH = BASE_DIR / "data" / "pdf_knowledge_index.json"
-WEB_CACHE_PATH = BASE_DIR / "data" / "alislam_web_cache.json"
+DATA_DIR = BASE_DIR / "data"
+INDEX_PATH = DATA_DIR / "pdf_knowledge_index.json"
+WEB_CACHE_PATH = DATA_DIR / "alislam_web_cache.json"
 
 STOPWORDS = {
     "the", "and", "for", "with", "from", "that", "this", "what", "who", "how",
     "why", "when", "where", "about", "into", "your", "are", "was", "were", "have",
-    "has", "had", "can", "could", "would", "should", "pdf", "book", "books",
+    "has", "had", "can", "could", "would", "should", "pdf", "book", "books", "did",
 }
 
 
 def _tokens(text: str) -> List[str]:
-    words = re.findall(r"[a-z0-9]{2,}", text.lower())
-    return [w for w in words if w not in STOPWORDS]
+    return [w for w in re.findall(r"[a-z0-9]{2,}", text.lower()) if w not in STOPWORDS]
 
 
-def _extract_pdf_text(pdf_path: Path, max_pages: int = 25) -> str:
-    try:
-        from pypdf import PdfReader  # type: ignore
-
-        reader = PdfReader(str(pdf_path))
-        chunks: List[str] = []
-        for page in reader.pages[:max_pages]:
-            txt = page.extract_text() or ""
-            if txt.strip():
-                chunks.append(txt)
-        return "\n".join(chunks)
-    except Exception:
-        pass
-
-    try:
-        raw = pdf_path.read_bytes()
-        strings = re.findall(rb"[A-Za-z0-9 ,.;:'\"()\-]{4,}", raw[:2_500_000])
-        return " ".join(s.decode("latin-1", errors="ignore") for s in strings[:400])
-    except Exception:
-        return ""
-
-
-def build_pdf_index(force: bool = False, max_pdfs: int = 400) -> List[Dict[str, Any]]:
-    if INDEX_PATH.is_file() and not force:
+def _load_json_entries(paths: List[Path], source_type: str) -> List[Dict[str, Any]]:
+    rows: List[Dict[str, Any]] = []
+    for p in paths:
+        if not p.is_file():
+            continue
         try:
-            return json.loads(INDEX_PATH.read_text(encoding="utf-8"))
+            payload = json.loads(p.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        items = payload if isinstance(payload, list) else payload.get("items") or payload.get("entries") or []
+        if not isinstance(items, list):
+            continue
+        for item in items[:400]:
+            if not isinstance(item, dict):
+                continue
+            title = str(item.get("title") or item.get("name") or p.stem)
+            body = str(item.get("text") or item.get("summary") or item.get("content") or item.get("description") or "")
+            rows.append({
+                "source_type": source_type,
+                "path": str(item.get("path") or item.get("url") or p.name),
+                "title": title,
+                "snippet": re.sub(r"\s+", " ", body)[:1800],
+            })
+    return rows
+
+
+def _load_local_corpus() -> List[Dict[str, Any]]:
+    corpus: List[Dict[str, Any]] = []
+    if INDEX_PATH.is_file():
+        try:
+            pdf_rows = json.loads(INDEX_PATH.read_text(encoding="utf-8"))
+            for r in pdf_rows:
+                corpus.append({
+                    "source_type": "library_pdf",
+                    "path": r.get("path", ""),
+                    "title": r.get("title", ""),
+                    "snippet": r.get("snippet", ""),
+                })
         except Exception:
             pass
 
-    entries: List[Dict[str, Any]] = []
-    if not PDF_ROOT.is_dir():
-        return entries
-
-    pdfs = sorted(PDF_ROOT.rglob("*.pdf"))[:max_pdfs]
-    for p in pdfs:
-        try:
-            stat = p.stat()
-            if stat.st_size < 1024:
-                continue
-            rel = p.relative_to(BASE_DIR).as_posix()
-            text = _extract_pdf_text(p)
-            snippet = re.sub(r"\s+", " ", text)[:2500]
-            entries.append({
-                "path": rel,
-                "title": p.stem.replace("-", " ").replace("_", " "),
-                "size_kb": round(stat.st_size / 1024, 1),
-                "snippet": snippet,
-            })
-        except Exception:
-            continue
-
-    INDEX_PATH.write_text(json.dumps(entries, indent=2) + "\n", encoding="utf-8")
-    return entries
+    article_files = [
+        BASE_DIR / "articles.json",
+        BASE_DIR / "catalog.json",
+        BASE_DIR / "alislam_index.json",
+        DATA_DIR / "articles.json",
+    ]
+    video_files = [
+        BASE_DIR / "videos.json",
+        BASE_DIR / "sermons.json",
+        DATA_DIR / "videos.json",
+        DATA_DIR / "sermons.json",
+    ]
+    corpus.extend(_load_json_entries(article_files, "articles"))
+    corpus.extend(_load_json_entries(video_files, "videos"))
+    return corpus
 
 
-def _fetch_url_text(url: str, timeout: int = 10) -> str:
+def _fetch_clean_text(url: str, timeout: int = 10) -> str:
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "text/html,*/*"})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             if resp.status != 200:
                 return ""
-            raw = resp.read(250_000).decode("utf-8", errors="ignore")
+            raw = resp.read(300_000).decode("utf-8", errors="ignore")
             txt = re.sub(r"<script[\s\S]*?</script>|<style[\s\S]*?</style>", " ", raw, flags=re.I)
             txt = re.sub(r"<[^>]+>", " ", txt)
             return re.sub(r"\s+", " ", txt).strip()
@@ -95,7 +97,7 @@ def _fetch_url_text(url: str, timeout: int = 10) -> str:
         return ""
 
 
-def search_alislam_external(query: str, limit: int = 4) -> List[Dict[str, str]]:
+def fetch_alislam_fallback(query: str, limit: int = 4) -> List[Dict[str, str]]:
     cache: Dict[str, Any] = {}
     if WEB_CACHE_PATH.is_file():
         try:
@@ -109,28 +111,31 @@ def search_alislam_external(query: str, limit: int = 4) -> List[Dict[str, str]]:
         return cached.get("results", [])[:limit]
 
     q_enc = urllib.parse.quote_plus(query)
-    candidate_urls = [
+    urls = [
         f"https://www.alislam.org/search/?q={q_enc}",
-        f"https://www.alislam.org/library/books/?q={q_enc}",
-        "https://www.alislam.org/books/",
+        "https://www.alislam.org/library/books",
+        "https://www.alislam.org/library/articles",
+        "https://new.alislam.org/library/ebooks",
     ]
+    terms = _tokens(query)
     results: List[Dict[str, str]] = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
-        futs = {pool.submit(_fetch_url_text, u, 10): u for u in candidate_urls}
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        futs = {pool.submit(_fetch_clean_text, u, 10): u for u in urls}
         for fut in concurrent.futures.as_completed(futs):
-            u = futs[fut]
+            url = futs[fut]
             txt = fut.result()
             if not txt:
                 continue
-            terms = _tokens(query)
             pos = 0
             for t in terms:
                 idx = txt.lower().find(t)
                 if idx != -1:
                     pos = idx
                     break
-            excerpt = txt[max(0, pos - 180): pos + 520].strip()
-            results.append({"url": u, "excerpt": excerpt[:650]})
+            excerpt = txt[max(0, pos - 160): pos + 560].strip()
+            if excerpt:
+                results.append({"url": url, "excerpt": excerpt[:680]})
             if len(results) >= limit:
                 break
 
@@ -139,41 +144,43 @@ def search_alislam_external(query: str, limit: int = 4) -> List[Dict[str, str]]:
     return results[:limit]
 
 
-def retrieve_hybrid_context(query: str, pdf_limit: int = 5, web_limit: int = 3) -> Dict[str, Any]:
+def answer_with_alislam_fallback(query: str, extra_context: str = "", min_local_score: int = 3) -> Dict[str, Any]:
     terms = _tokens(query)
-    pdf_entries = build_pdf_index(force=False)
+    corpus = _load_local_corpus()
     scored: List[tuple[int, Dict[str, Any]]] = []
-    for item in pdf_entries:
-        hay = f"{item.get('title', '')} {item.get('path', '')} {item.get('snippet', '')}".lower()
-        score = sum(hay.count(t) * (3 if t in item.get("title", "").lower() else 1) for t in terms)
+
+    for row in corpus:
+        hay = f"{row.get('title', '')} {row.get('path', '')} {row.get('snippet', '')}".lower()
+        score = sum(hay.count(t) * (3 if t in row.get("title", "").lower() else 1) for t in terms)
         if score > 0:
-            scored.append((score, item))
+            scored.append((score, row))
     scored.sort(key=lambda x: x[0], reverse=True)
-    matched_pdfs = [x[1] for x in scored[:pdf_limit]]
 
-    web_results = search_alislam_external(query, limit=web_limit)
-    return {
-        "query": query,
-        "local_pdf_matches": matched_pdfs,
-        "alislam_web_matches": web_results,
-    }
+    best_score = scored[0][0] if scored else 0
+    local_matches = [item for score, item in scored[:5] if score >= min_local_score]
+    used_external = len(local_matches) == 0 or best_score < min_local_score
+    external_matches = fetch_alislam_fallback(query, limit=4) if used_external else []
 
-
-def build_hybrid_prompt(query: str, extra_context: str = "") -> str:
-    ctx = retrieve_hybrid_context(query)
-    lines = [
-        "Answer accurately using both the local Al Islam PDF library and external alislam.org knowledge.",
-        "Clearly distinguish facts from local PDFs vs external alislam.org sources, and do not invent citations.",
-        f"Question: {query}",
+    prompt_lines = [
+        "You are Al Islam AI. Prioritize the user's local Library PDFs, Articles, and Videos first.",
+        "If local materials do not contain enough information, use the fetched alislam.org excerpts below and explicitly state that the answer was sourced from alislam.org.",
+        f"User question: {query}",
     ]
     if extra_context.strip():
-        lines.append(f"Selected UI Context: {extra_context.strip()}")
-    if ctx["local_pdf_matches"]:
-        lines.append("\n[Local PDFs]")
-        for m in ctx["local_pdf_matches"]:
-            lines.append(f"- {m['path']}: {m['snippet'][:500]}")
-    if ctx["alislam_web_matches"]:
-        lines.append("\n[External alislam.org]")
-        for w in ctx["alislam_web_matches"]:
-            lines.append(f"- {w['url']}: {w['excerpt'][:450]}")
-    return "\n".join(lines)
+        prompt_lines.append(f"Context: {extra_context.strip()}")
+    if local_matches:
+        prompt_lines.append("\n[Local Library / Articles / Videos]")
+        for m in local_matches:
+            prompt_lines.append(f"- ({m['source_type']}) {m['title']} [{m['path']}]: {m['snippet'][:500]}")
+    if external_matches:
+        prompt_lines.append("\n[Fetched from alislam.org Fallback]")
+        for w in external_matches:
+            prompt_lines.append(f"- {w['url']}: {w['excerpt'][:500]}")
+
+    return {
+        "query": query,
+        "source_mode": "alislam_fallback" if used_external else "local_library_articles_videos",
+        "local_matches": local_matches,
+        "external_matches": external_matches,
+        "prompt": "\n".join(prompt_lines),
+    }

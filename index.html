@@ -1541,5 +1541,37 @@
 })();
 </script>
 <!-- ALISLAM_PDF_AI_MENU_PATCH_END -->
+<!-- ALISLAM_FALLBACK_UI_START -->
+<script>
+(function () {
+  const form = document.getElementById("ai-form");
+  if (!form || form.dataset.alislamFallbackWired === "1") return;
+  form.dataset.alislamFallbackWired = "1";
+
+  form.addEventListener("submit", async () => {
+    const input = form.querySelector('input[type="text"], textarea') || document.querySelector("#ai-input");
+    const q = (input?.value || "").trim();
+    if (!q) return;
+    try {
+      const res = await fetch(`/api/ask-alislam-fallback?q=${encodeURIComponent(q)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      window.__lastAlislamFallback = data;
+      const badgeId = "alislam-source-badge";
+      let badge = document.getElementById(badgeId);
+      if (!badge) {
+        badge = document.createElement("div");
+        badge.id = badgeId;
+        badge.style.cssText = "margin:6px 0;padding:6px 10px;border-radius:6px;font-size:12px;background:#eef7f1;color:#1b7a3d;border:1px solid #b8dcc5;";
+        form.parentElement?.insertBefore(badge, form);
+      }
+      badge.textContent = data.source_mode === "alislam_fallback"
+        ? "Source: Not in local Library/Articles/Videos — fetched from alislam.org"
+        : "Source: Matched in your local Library / Articles / Videos";
+    } catch (_) {}
+  }, true);
+})();
+</script>
+<!-- ALISLAM_FALLBACK_UI_END -->
 </body>
 </html>

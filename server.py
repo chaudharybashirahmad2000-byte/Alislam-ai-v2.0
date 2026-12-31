@@ -867,3 +867,10 @@ def hybrid_context(q: str, context: str = ""):
     data["prompt"] = build_hybrid_prompt(q, extra_context=context)
     return data
 # HYBRID_AI_ALISLAM_PDF_END
+
+# ALISLAM_FALLBACK_ENDPOINT_START
+@app.get("/api/ask-alislam-fallback")
+def ask_alislam_fallback(q: str, context: str = ""):
+    from alislam_hybrid_ai import answer_with_alislam_fallback
+    return answer_with_alislam_fallback(q, extra_context=context)
+# ALISLAM_FALLBACK_ENDPOINT_END
