@@ -1,4 +1,7 @@
 
-html { filter: grayscale(100%) contrast(220%) brightness(85%) !important; }
+html {  }
 
-html, body { filter: grayscale(100%) contrast(220%) brightness(85%) !important; }
+html, body {  }
+
+video,iframe,[class*='sermon'] video,[class*='sermon'] iframe{filter:none !important;-webkit-filter:none !important}
+[class*='flyer'],[data-flyer='true'] img{filter:grayscale(100%) !important;-webkit-filter:grayscale(100%) !important}
