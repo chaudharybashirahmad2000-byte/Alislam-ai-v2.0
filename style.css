@@ -1,4 +1,4 @@
 
-html { filter: grayscale(100%) contrast(115%); }
+html { filter: grayscale(100%) contrast(220%) brightness(85%) !important; }
 
-html, body { filter: grayscale(100%) contrast(120%) !important; }
+html, body { filter: grayscale(100%) contrast(220%) brightness(85%) !important; }
