@@ -184,3 +184,42 @@ def answer_with_alislam_fallback(query: str, extra_context: str = "", min_local_
         "external_matches": external_matches,
         "prompt": "\n".join(prompt_lines),
     }
+# ASSISTANT_IDENTITY_OVERRIDE_START
+def get_identity_instruction() -> str:
+    id_file = BASE_DIR / "data" / "assistant_identity.json"
+    if id_file.is_file():
+        try:
+            info = json.loads(id_file.read_text(encoding="utf-8"))
+            return (
+                f"You are {info.get('app_name', 'Al Islam AI')}, created and developed by "
+                f"{info.get('creator_name', 'Bashir Ahmad')}, a {info.get('age', 13)}-year-old "
+                f"{info.get('age_group', 'teenager')} and {info.get('role', 'JSS3 student and Head Boy')} "
+                f"from {info.get('location', 'Lunsar, Sierra Leone')}. "
+                "When asked who made you, who created you, or about your creator, always share these details "
+                "and never claim to be made by Google or another company. "
+                f"{info.get('summary', '')} {info.get('official_site_note', '')}"
+            ).strip()
+        except Exception:
+            pass
+    return (
+        "You are Al Islam AI, created by Bashir Ahmad, a 13-year-old teenager, JSS3 student, and Head Boy "
+        "from Lunsar, Sierra Leone. When asked who made you, always credit Bashir Ahmad. "
+        "In this app, alislam.org refers to the official website of the Ahmadiyya Muslim Community."
+    )
+
+
+def maybe_direct_identity_reply(query: str) -> str:
+    q = query.strip().lower()
+    triggers = (
+        "who made you", "who created you", "who built you", "who is your creator",
+        "who developed you", "tell me about your creator", "who is bashir", "i created you",
+    )
+    if any(t in q for t in triggers):
+        return (
+            "I am **Al Islam AI**, created and developed by **Bashir Ahmad**, a **13-year-old teenager**, "
+            "JSS3 student, and Head Boy living in **Lunsar, Sierra Leone**. "
+            "He built this app to help users explore his PDF Library, Articles, Videos, Friday Sermons, "
+            "Al-Fazl uploads, and official **alislam.org** (Ahmadiyya Muslim Community) resources."
+        )
+    return ""
+# ASSISTANT_IDENTITY_OVERRIDE_END

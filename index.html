@@ -1573,5 +1573,51 @@
 })();
 </script>
 <!-- ALISLAM_FALLBACK_UI_END -->
+<!-- ASSISTANT_IDENTITY_UI_START -->
+<script>
+(function () {
+  const form = document.getElementById("ai-form");
+  if (!form || form.dataset.identityHooked === "1") return;
+  form.dataset.identityHooked = "1";
+
+  const CREATOR_REPLY =
+    "I am Al Islam AI, created and developed by Bashir Ahmad, a 13-year-old teenager, " +
+    "JSS3 student, and Head Boy from Lunsar, Sierra Leone. " +
+    "I help you search and ask questions across his PDF Library, Articles, Videos, Friday Sermons, " +
+    "Al-Fazl uploads, and official Ahmadiyya Muslim Community resources on alislam.org.";
+
+  form.addEventListener("submit", (e) => {
+    const input = form.querySelector('input[type="text"], textarea') || document.querySelector("#ai-input");
+    const q = (input?.value || "").trim().toLowerCase();
+    if (!q) return;
+
+    const asksCreator =
+      /(who (made|created|built|developed) you|who is your creator|about your creator|who is bashir|i created you)/.test(q);
+    if (!asksCreator) return;
+
+    e.preventDefault();
+    e.stopImmediatePropagation();
+
+    const chatBox =
+      document.querySelector("#chat-messages, .chat-messages, #ai-messages, #history-list") ||
+      form.parentElement;
+    if (chatBox) {
+      const userBubble = document.createElement("div");
+      userBubble.style.cssText = "margin:8px 0 4px auto;max-width:85%;padding:8px 12px;border-radius:10px;background:#26a626;color:#fff;font-size:13px;";
+      userBubble.textContent = input.value.trim();
+
+      const aiBubble = document.createElement("div");
+      aiBubble.style.cssText = "margin:4px 0 10px 0;max-width:92%;padding:10px 12px;border-radius:10px;background:#2f362f;color:#fff;font-size:13px;line-height:1.45;";
+      aiBubble.textContent = CREATOR_REPLY;
+
+      chatBox.appendChild(userBubble);
+      chatBox.appendChild(aiBubble);
+      aiBubble.scrollIntoView({ behavior: "smooth", block: "end" });
+    }
+    if (input) input.value = "";
+  }, true);
+})();
+</script>
+<!-- ASSISTANT_IDENTITY_UI_END -->
 </body>
 </html>

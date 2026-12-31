@@ -874,3 +874,12 @@ def ask_alislam_fallback(q: str, context: str = ""):
     from alislam_hybrid_ai import answer_with_alislam_fallback
     return answer_with_alislam_fallback(q, extra_context=context)
 # ALISLAM_FALLBACK_ENDPOINT_END
+# IDENTITY_ENDPOINT_PATCH_START
+@app.get("/api/identity")
+def assistant_identity():
+    from alislam_hybrid_ai import get_identity_instruction, maybe_direct_identity_reply
+    return {
+        "instruction": get_identity_instruction(),
+        "reply": maybe_direct_identity_reply("who made you"),
+    }
+# IDENTITY_ENDPOINT_PATCH_END
