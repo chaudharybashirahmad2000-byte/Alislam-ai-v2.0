@@ -1619,5 +1619,115 @@
 })();
 </script>
 <!-- ASSISTANT_IDENTITY_UI_END -->
+<!-- PDF_ROW_ASK_AI_START -->
+<style>
+  .pdf-row-ai-wrap { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; flex-shrink: 0; }
+  .pdf-row-ask-ai-btn {
+    border: 1px solid #1b7a3d;
+    background: #1b7a3d;
+    color: #ffffff;
+    border-radius: 6px;
+    padding: 3px 9px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    line-height: 1.25;
+  }
+  .pdf-row-ask-ai-btn:hover { background: #145d2e; }
+</style>
+<script>
+(function () {
+  let busy = false;
+  let rafId = 0;
+  let observer = null;
+
+  function openAiWithPdf(title) {
+    const prompt = `Summarize and explain key points from "${title}".`;
+    const floatBtn = Array.from(document.querySelectorAll("button, a")).find((el) =>
+      /\+\s*ask\s*ai/i.test((el.textContent || "").trim())
+    );
+    if (floatBtn) floatBtn.click();
+
+    setTimeout(() => {
+      const input =
+        document.querySelector('#ai-input, textarea[placeholder*="Ask"], input[placeholder*="Ask"], form textarea, form input[type="text"]') ||
+        document.querySelector("textarea, input[type='text']");
+      if (input) {
+        input.value = prompt;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.focus();
+      }
+      const form = input?.closest("form") || document.getElementById("ai-form");
+      if (form) {
+        form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      }
+    }, 120);
+  }
+
+  function addAskAiButtons() {
+    if (busy) return;
+    busy = true;
+    observer?.disconnect();
+    try {
+      const headings = Array.from(document.querySelectorAll("h1,h2,h3,h4"));
+      const libHeading = headings.find((h) => /pdf library/i.test((h.textContent || "").trim()));
+      const scope = libHeading ? (libHeading.closest("section, article, .card, .panel") || libHeading.parentElement) : document.body;
+      if (!scope) return;
+
+      const nodes = Array.from(scope.querySelectorAll("li, tr, .pdf-item, .library-row, div, a")).filter((el) => {
+        if (el.dataset.askAiAdded === "1") return false;
+        if (el.closest(".pdf-row-ai-wrap, #alislam-pdf-modal, #alfazl-section")) return false;
+        const text = (el.textContent || "").trim();
+        if (!/\.pdf\b/i.test(text) || text.length > 260) return false;
+        const childMatches = Array.from(el.children).filter((c) => /\.pdf\b/i.test(c.textContent || "")).length;
+        return childMatches === 0;
+      });
+
+      for (const row of nodes) {
+        const match = (row.textContent || "").match(/([^\n\r]+?\.pdf)/i);
+        const title = match ? match[1].replace(/\bPDF$/i, "").trim() : "PDF Document";
+
+        const wrap = document.createElement("span");
+        wrap.className = "pdf-row-ai-wrap";
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "pdf-row-ask-ai-btn";
+        btn.textContent = "Ask AI";
+        btn.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          openAiWithPdf(title);
+        });
+
+        wrap.appendChild(btn);
+        row.dataset.askAiAdded = "1";
+        row.appendChild(wrap);
+      }
+    } finally {
+      busy = false;
+      if (observer && document.body) {
+        observer.observe(document.body, { childList: true, subtree: true });
+      }
+    }
+  }
+
+  function schedule() {
+    if (rafId) return;
+    rafId = requestAnimationFrame(() => {
+      rafId = 0;
+      addAskAiButtons();
+    });
+  }
+
+  observer = new MutationObserver(schedule);
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", addAskAiButtons, { once: true });
+  } else {
+    addAskAiButtons();
+  }
+})();
+</script>
+<!-- PDF_ROW_ASK_AI_END -->
 </body>
 </html>
