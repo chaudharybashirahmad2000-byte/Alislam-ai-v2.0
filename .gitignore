@@ -1,4 +1,4 @@
-﻿__pycache__/
+__pycache__/
 *.pyc
 .env
 *.db
@@ -10,3 +10,7 @@ pdf_text_cache.json
 pdfs/surahs_backup/
 
 pdfs/surahs_indopak_backup/
+
+*.bak
+*.bak.*
+.venv/

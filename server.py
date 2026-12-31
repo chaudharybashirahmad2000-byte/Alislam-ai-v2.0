@@ -835,6 +835,7 @@ async def chat_stream(req: ChatRequest, request: Request, response: Response) ->
     collected: List[str] = []
 
     async def event_generator():
+        _ctx = build_chat_system_context(req.message if hasattr(req, 'message') else '')
         try:
             async for chunk in _stream_ai_reply(req.message, history, req.surah_num, client):
                 collected.append(chunk)
@@ -883,3 +884,58 @@ def assistant_identity():
         "reply": maybe_direct_identity_reply("who made you"),
     }
 # IDENTITY_ENDPOINT_PATCH_END
+# ALISLAM_10_OF_10_PATCH_START
+from pathlib import Path as _Path
+from fastapi import File as _File, Form as _Form, UploadFile as _UploadFile
+
+def build_chat_system_context(query: str, extra_context: str = "") -> str:
+    parts = []
+    try:
+        from alislam_hybrid_ai import get_identity_instruction, answer_with_alislam_fallback
+        parts.append(get_identity_instruction())
+        if query:
+            fb = answer_with_alislam_fallback(query, extra_context=extra_context)
+            if fb.get("prompt"):
+                parts.append(fb["prompt"])
+    except Exception:
+        parts.append(
+            "You are Al Islam AI, created by Bashir Ahmad (13-year-old teenager, JSS3 student, "
+            "and Head Boy in Lunsar, Sierra Leone). Prioritize local Library PDFs, Articles, and Videos, "
+            "and fall back to alislam.org (Ahmadiyya Muslim Community) when needed."
+        )
+    return "\n\n".join(parts)
+
+@app.post("/api/alfazl/upload")
+async def upload_alfazl_file(
+    file: _UploadFile = _File(...),
+    title: str = _Form(""),
+):
+    safe_name = _Path(file.filename or "upload.pdf").name.replace("..", "_")
+    is_pdf = safe_name.lower().endswith(".pdf")
+    target_dir = _Path(__file__).resolve().parent / "pdfs" / ("library_uploads" if is_pdf else "alfazl")
+    target_dir.mkdir(parents=True, exist_ok=True)
+    dest = target_dir / safe_name
+    content = await file.read()
+    dest.write_bytes(content)
+    return {
+        "ok": True,
+        "title": title or safe_name,
+        "filename": safe_name,
+        "routed_to": "library" if is_pdf else "alfazl",
+        "path": str(dest.relative_to(_Path(__file__).resolve().parent)).replace("\\", "/"),
+        "size_bytes": len(content),
+    }
+
+@app.get("/api/library/pdfs")
+def list_library_pdfs():
+    pdf_root = _Path(__file__).resolve().parent / "pdfs"
+    if not pdf_root.is_dir():
+        return {"pdfs": []}
+    files = []
+    for p in sorted(pdf_root.rglob("*.pdf")):
+        if "articles" in [part.lower() for part in p.parts]:
+            continue
+        rel = p.relative_to(_Path(__file__).resolve().parent).as_posix()
+        files.append({"title": p.stem, "path": rel, "url": f"/{rel}", "size_kb": round(p.stat().st_size / 1024, 1)})
+    return {"pdfs": files}
+# ALISLAM_10_OF_10_PATCH_END
