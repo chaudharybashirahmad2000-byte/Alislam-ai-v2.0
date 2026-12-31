@@ -858,3 +858,12 @@ if __name__ == "__main__":
 
     port = int(os.environ.get("PORT", "8000"))
     uvicorn.run("server:app", host="0.0.0.0", port=port, reload=False)
+
+# HYBRID_AI_ALISLAM_PDF_START
+@app.get("/api/hybrid-context")
+def hybrid_context(q: str, context: str = ""):
+    from alislam_hybrid_ai import build_hybrid_prompt, retrieve_hybrid_context
+    data = retrieve_hybrid_context(q)
+    data["prompt"] = build_hybrid_prompt(q, extra_context=context)
+    return data
+# HYBRID_AI_ALISLAM_PDF_END
